@@ -43,7 +43,6 @@
   - [7.3 客户端认证](#73-客户端认证)
   - [7.4 设备指纹与反伪装](#74-设备指纹与反伪装)
   - [7.5 纯 Java 包限制](#75-纯-java-包只在非-windows-使用)
-  - [7.6 脱盒工具](#76-脱盒工具)
 - [八、数据库](#八数据库)
 - [九、PlaceholderAPI 变量](#九placeholderapi-变量)
   - [9.1 人数变量](#91-人数变量)
@@ -79,9 +78,9 @@ public-VelocityEssentials/
     ├── plugin/                    # 服务端插件（Maven，五个版本共用）
     │   ├── velocity/              # 代理插件
     │   └── paper/                 # 子服桥接
+    ├── native/                    # 反作弊核心源码与构建脚本（五个版本共用）
     └── 1.21.11/  26.1/  26.2/  26.3/  26.4/
         ├── common/ fabric/ neoforge/   # 模组本体
-        ├── native/                     # 反作弊核心源码与构建脚本
         └── dist/                       # 该版本的构建产物
 ```
 
@@ -135,7 +134,7 @@ public-VelocityEssentials/
 | `moderation.yml` | 踢出黑名单、踢出提示、封禁重定向 | 黑名单踢人与封禁重定向停用 |
 | `social.yml` | 喊话 `/hh`、邀请 `/yq`、公告 `/gg`、定时公告 | 这些指令与定时公告不启用 |
 | `motd.yml` | MOTD 文案/图标/人数、维护初始配置 | MOTD 不再接管 |
-| `hwid.yml` | HWID、设备密钥、模组检测、注入检测、脱盒工具 | 安全检测全部停用 |
+| `hwid.yml` | HWID、设备密钥、模组检测、注入检测 | 安全检测全部停用 |
 | `scan.yml` | native/纯 Java 环境快照的判定规则、`min-mod-version` | 只采集不判定 |
 | `datastore.yml` | 举报库、LiteBans 只读库、称号库 | 举报持久化与管理台停用 |
 | `partyandfriends.yml` | 组队、好友、命令名与别名、队伍/好友库 | `/party`、`/zd`、`/friend`、`/hy` 不注册 |
@@ -322,7 +321,6 @@ server-versions:
 | `admin.velocityessentials.shout` | `/hh` 无视冷却 | 管理员 |
 | `admin.velocityessentials.invite` | `/yq` 无视冷却 | 管理员 |
 | `admin.velocityessentials.announce` | `/gg` 使用权限 | 管理员 |
-| `admin.velocityessentials.bypass` | 允许使用脱盒工具（`hwid.yml` 的 `bypass-tool.permission`） | 管理员 |
 | `admin.command.tabcomplete` | 查看全部命令的 Tab 补全（无此权限只看到白名单命令） | OP |
 
 说明：
@@ -434,27 +432,6 @@ hwid:
 - Windows 玩家必须用 `*-native.jar`：若环境标记同时含 `JAVA_VERSION` 与 `OS_WIN`，代理直接踢出，提示固定为 `&c请使用 Windows 版本模组`
 - 目的是防止"删掉 DLL 改用纯 Java 包"绕过 DLL 级检测；该判定不可通过配置关闭
 - 客户端版本低于 `scan.yml` 的 `min-mod-version` 也会被踢出并提示更新
-
-### 7.6 脱盒工具
-
-配套控制台程序 `澜屿脱盒工具.exe`：本地监听 127.0.0.1:25565（占用时自动顺延），把客户端连接转发到正式服并附带握手令牌。
-
-```yaml
-bypass-tool:
-  enabled: true       # 是否识别脱盒连接
-  deny-all: false     # true = 禁止任何人（含管理员）；false = 有权限者可用
-  token: "..."        # 必须与 exe 内置令牌一致
-  permission: "admin.velocityessentials.bypass"
-  kick-message: "&b澜屿&7»&c 不要使用脱盒"
-```
-
-规则：
-
-- `mod-check-mode: 2`：持有 `permission` 的玩家视为已装模组，正常匹配（不需要脱盒）；没权限且没装模组的去黑屋
-- `mod-check-mode: 3` + `enabled: true`：必须走脱盒；持有 `permission` 但直连的玩家按未装模组踢出
-- `mod-check-mode: 3` + `enabled: false`：持有 `permission` 可直接进服，既不需要脱盒，也不需要模组
-- `deny-all: true`：所有脱盒连接一律踢出
-- 未配置 `permission`（留空）时，任何脱盒连接都放行；配置了则无权限者的脱盒连接会被踢出
 
 ---
 

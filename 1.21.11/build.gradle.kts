@@ -45,7 +45,7 @@ val mavenHome: File = rootDir.resolve(providers.gradleProperty("lanyu.maven").ge
 val jdk25Home: File = rootDir.resolve(providers.gradleProperty("lanyu.jdk25").get())
 
 val distDir = layout.projectDirectory.dir("dist")
-val nativeDir = layout.projectDirectory.dir("native")
+val nativeDir = layout.projectDirectory.dir("../native")
 val nativeDll = nativeDir.file("build/wutil_x64.dll")
 
 /** 首次构建生成 keys/auth.key，之后每次复用；同时生成 native 头文件与 Java 密钥类 */
@@ -53,7 +53,7 @@ val genAuthKey by tasks.registering(Exec::class) {
     group = "distribution"
     description = "生成/复用 HMAC 密钥，并写入 native 与 Java 源码"
     workingDir = rootDir
-    commandLine("python", "native/build/gen_auth_key.py")
+    commandLine("python", "../native/build/gen_auth_key.py", rootDir.absolutePath)
 }
 
 /** 编译 native 反作弊核心（MSVC） */

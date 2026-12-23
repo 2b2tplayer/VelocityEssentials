@@ -38,9 +38,6 @@ public final class HwidManager {
     /** 被 HWID 封禁时的提示 */
     private static final String BANNED_MESSAGE = "&c你的设备（HWID）已被封禁，无法进入服务器。";
 
-    /** 脱盒工具在握手 address 里追加的标记（与 exe 端保持一致） */
-    private static final String BYPASS_MARKER = "\0LYBYPASS\0";
-
     private final VelocityEssentials plugin;
     private final HwidStore store;
     /** AuthMeVelocity 联动：只有确认已完成登录的玩家才会被自动封禁 */
@@ -95,10 +92,6 @@ public final class HwidManager {
     private final Set<UUID> authVerified = ConcurrentHashMap.newKeySet();
     /** 验证通过前收到的 HWID 报文先缓存，验证一通过就补处理（避免时序不同导致数据丢失） */
     private final Map<UUID, PendingHwid> pendingHwid = new ConcurrentHashMap<>();
-    /** 握手阶段发现来自脱盒工具的连接（远端地址 -> 发现时间） */
-    private final Map<java.net.InetSocketAddress, Long> bypassPending = new ConcurrentHashMap<>();
-    /** 本次会话通过脱盒工具进服的玩家 */
-    private final Set<UUID> bypassClients = ConcurrentHashMap.newKeySet();
     private static final java.security.SecureRandom RANDOM = new java.security.SecureRandom();
 
     /** 环境快照读取等沿用既有存储；设备公钥单独一张表 */
@@ -166,7 +159,6 @@ public final class HwidManager {
                     authNonces.remove(uuid);
                     authVerified.remove(uuid);
                     pendingHwid.remove(uuid);
-                    bypassClients.remove(uuid);
                     sessionTokens.revoke(uuid);
                     // 系统强制的黑屋状态只在本会话有效：退出即清，
                     // 下次进服按 HWID 黑名单 / 模组上报情况重新判定，避免永久残留
@@ -239,10 +231,9 @@ public final class HwidManager {
         if (cfg.getHwidModCheckMode() <= 1) {
             return;
         }
-        // 已经装了模组，或走脱盒且仍有权限：按正常玩家处理，不校验其它权限
-        if (modded.contains(player.getUniqueId())
-                || (bypassClients.contains(player.getUniqueId()) && hasBypassToolPermission(player))) {
-            plugin.getLogger().info("玩家 {} 已装模组或走脱盒，跳过模组检查", player.getUsername());
+        // 已经装了模组：按正常玩家处理，不校验其它权限
+        if (modded.contains(player.getUniqueId())) {
+            plugin.getLogger().info("玩家 {} 已装模组，跳过模组检查", player.getUsername());
             return;
         }
         plugin.getLogger().info("正在等待 {} 玩家上报 HWID（最多 {} 秒）",
@@ -254,74 +245,10 @@ public final class HwidManager {
     }
 
     /**
-     * 握手阶段：看 server address 里有没有脱盒工具追加的标记。
-     *
-     * <p>标记格式：{@code 原地址 + \0LYBYPASS\0 + 密钥}，密钥与 exe 内置的一致，
-     * 对不上就当普通连接处理（只记一条警告）。
-     */
-    public void onBypassHandshake(com.velocitypowered.api.proxy.InboundConnection connection) {
-        var cfg = plugin.getConfig();
-        if (!cfg.isHwidBypassToolEnabled()) {
-            return;
-        }
-        String raw = connection.getRawVirtualHost().orElse("");
-        int index = raw.indexOf(BYPASS_MARKER);
-        if (index < 0) {
-            return;
-        }
-        String token = raw.substring(index + BYPASS_MARKER.length()).trim();
-        if (!token.equalsIgnoreCase(cfg.getHwidBypassToolToken())) {
-            plugin.getLogger().warn("来自 {} 的连接带脱盒标记，但密钥不匹配，按普通连接处理",
-                    connection.getRemoteAddress());
-            return;
-        }
-        long now = System.currentTimeMillis();
-        // 顺手清理 60 秒前没完成登录的记录，避免半路断开时堆积
-        bypassPending.entrySet().removeIf(entry -> now - entry.getValue() > 60_000L);
-        bypassPending.put(connection.getRemoteAddress(), now);
-        plugin.getLogger().info("检测到脱盒工具连接：{}", connection.getRemoteAddress());
-    }
-
-    /**
-     * 登录完成后校验脱盒工具的使用权限：没有权限直接踢出，提示"不要使用脱盒"。
-     *
-     * <p>权限只在登录后才有（ LuckPerms 在 LoginEvent 阶段才注入），
-     * 所以握手阶段只记录，真正的判断放在这里。
-     */
-    public void onBypassLogin(Player player) {
-        var cfg = plugin.getConfig();
-        if (!cfg.isHwidBypassToolEnabled()) {
-            return;
-        }
-        Long detectedAt = bypassPending.remove(player.getRemoteAddress());
-        if (detectedAt == null || System.currentTimeMillis() - detectedAt > 60_000L) {
-            return;
-        }
-        UUID uuid = player.getUniqueId();
-        // 配置里统一关掉脱盒入口：谁都不许进（有权限的也一样）
-        if (cfg.isHwidBypassToolDenyAll()) {
-            plugin.getLogger().warn("玩家 {} 使用脱盒工具，但脱盒入口已关闭（deny-all），已踢出",
-                    player.getUsername());
-            player.disconnect(LEGACY.deserialize(cfg.getHwidBypassToolKickMessage()));
-            return;
-        }
-        bypassClients.add(uuid);
-        String permission = cfg.getHwidBypassToolPermission();
-        if (!permission.isEmpty() && !player.hasPermission(permission)) {
-            plugin.getLogger().warn("玩家 {} 使用脱盒工具但没有权限 {}，已踢出",
-                    player.getUsername(), permission);
-            bypassClients.remove(uuid);
-            player.disconnect(LEGACY.deserialize(cfg.getHwidBypassToolKickMessage()));
-            return;
-        }
-        plugin.getLogger().info("玩家 {} 通过脱盒工具进服（权限校验通过）", player.getUsername());
-    }
-
-    /**
      * 模组校验：
      * <ol>
-     *   <li>装了模组 / 走脱盒 → 正常放行，不校验权限；</li>
-     *   <li>都没有 → 校验权限（受模组检测等级、脱盒开关约束）：</li>
+     *   <li>装了模组 → 正常放行，不校验权限；</li>
+     *   <li>没装 → 校验权限：</li>
      *   <li>没权限 → 等级 3 踢出；等级 2 静默限到黑屋匹配池。</li>
      * </ol>
      */
@@ -333,20 +260,9 @@ public final class HwidManager {
         var cfg = plugin.getConfig();
         int mode = cfg.getHwidModCheckMode();
 
-        // ① 有模组或走脱盒：正常放行，不再校验权限
+        // ① 有模组：正常放行，不再校验权限
         if (modded.contains(uuid)) {
             plugin.getLogger().info("玩家 {} 已上报 HWID，跳过模组检查", player.getUsername());
-            return;
-        }
-        if (bypassClients.contains(uuid)) {
-            // 走脱盒仍然要校验权限：权限被撤销后立即踢出
-            if (hasBypassToolPermission(player)) {
-                plugin.getLogger().info("玩家 {} 通过脱盒工具进服（权限校验通过），跳过模组检查", player.getUsername());
-                return;
-            }
-            plugin.getLogger().warn("玩家 {} 使用脱盒工具但没有权限 {}，已踢出",
-                    player.getUsername(), cfg.getHwidBypassToolPermission());
-            player.disconnect(LEGACY.deserialize(cfg.getHwidBypassToolKickMessage()));
             return;
         }
         // ② 检测等级 1：不做任何限制
@@ -359,16 +275,15 @@ public final class HwidManager {
             plugin.getLogger().info("玩家 {} 是基岩版（Floodgate），跳过模组检查", player.getUsername());
             return;
         }
-        // ③ 没有模组/脱盒：校验权限；等级 3 且脱盒开启时，权限也必须走脱盒
+        // ③ 没有模组：校验权限
         String reason = modPermissionReason(player);
-        boolean mustUseBypassTool = mode >= 3 && cfg.isHwidBypassToolEnabled();
-        if (reason != null && !mustUseBypassTool) {
+        if (reason != null) {
             plugin.getLogger().info("玩家 {} 未上报 HWID，但{}，放行", player.getUsername(), reason);
             return;
         }
         // ④ 没有可用权限：等级 3 踢出；等级 2 仍进黑屋匹配池
         if (mode >= 3) {
-            plugin.getLogger().info("玩家 {} 未上报 HWID（未装模组 / 未走脱盒），已踢出", player.getUsername());
+            plugin.getLogger().info("玩家 {} 未上报 HWID（未安装模组），已踢出", player.getUsername());
             player.disconnect(LEGACY.deserialize(cfg.getHwidKickMessage()));
             return;
         }
@@ -379,12 +294,6 @@ public final class HwidManager {
     /** 是否启用模组挑战应答（hwid.require-auth，默认开） */
     private boolean authRequired() {
         return plugin.getConfig().isHwidEnabled() && plugin.getConfig().isHwidRequireAuth();
-    }
-
-    /** 是否持有脱盒工具权限（permission 留空 = 不校验） */
-    private boolean hasBypassToolPermission(Player player) {
-        String permission = plugin.getConfig().getHwidBypassToolPermission();
-        return permission.isEmpty() || player.hasPermission(permission);
     }
 
     /**
@@ -1172,17 +1081,12 @@ public final class HwidManager {
     }
 
     /**
-     * 没装模组 / 没走脱盒时可用的权限：
-     * 脱盒权限、hwid 豁免权限、bypass-players 名单。
+     * 没装模组时可用的权限：
+     * hwid 豁免权限、bypass-players 名单。
      *
      * @return 放行原因；null = 没有可用权限
      */
     private String modPermissionReason(Player player) {
-        var cfg = plugin.getConfig();
-        String toolPermission = cfg.getHwidBypassToolPermission();
-        if (!toolPermission.isEmpty() && player.hasPermission(toolPermission)) {
-            return "持有脱盒权限 " + toolPermission;
-        }
         return exemptReason(player);
     }
 

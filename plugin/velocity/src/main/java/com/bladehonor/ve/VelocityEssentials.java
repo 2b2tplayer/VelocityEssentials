@@ -65,7 +65,6 @@ import com.bladehonor.ve.social.AnnouncementManager;
 import com.bladehonor.ve.title.TitleStore;
 import com.google.inject.Inject;
 import com.velocitypowered.api.event.Subscribe;
-import com.velocitypowered.api.event.connection.ConnectionHandshakeEvent;
 import com.velocitypowered.api.event.connection.PostLoginEvent;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
@@ -408,12 +407,6 @@ public class VelocityEssentials {
             server.getEventManager().register(this, new HwidGuardListener(this));
             server.getEventManager().register(this, PostLoginEvent.class,
                     login -> hwidManager.onLogin(login.getPlayer()));
-
-            // 脱盒工具：握手阶段读取 server address 里的标记，登录完成后再校验使用权限
-            server.getEventManager().register(this, ConnectionHandshakeEvent.class,
-                    handshake -> hwidManager.onBypassHandshake(handshake.getConnection()));
-            server.getEventManager().register(this, PostLoginEvent.class,
-                    bypassLogin -> hwidManager.onBypassLogin(bypassLogin.getPlayer()));
         }
 
         // 举报持久化存储（MySQL）：未配置数据库时自动关闭，举报照常广播

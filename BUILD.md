@@ -22,9 +22,9 @@ VelocityEssentials-mods/
   gradlew(.bat)        唯一构建入口
   settings.gradle.kts  五个版本作为 included build
   build.gradle.kts     版本任务（dist12111 / dist261 ...）
+  native/              反作弊核心源码与构建脚本（五个版本共用）
   1.21.11/  26.1/  26.2/  26.3/  26.4/
       common/ fabric/ neoforge/   模组本体
-      native/                     反作弊核心源码（native）
       dist/                       构建产物
   plugin/                         Velocity 主插件 + Paper 桥接插件（五个版本共用；成品 jar 放在此处）
   keys/auth.key                   HMAC 密钥（五个版本共用一份，首次编译自动生成，之后沿用）

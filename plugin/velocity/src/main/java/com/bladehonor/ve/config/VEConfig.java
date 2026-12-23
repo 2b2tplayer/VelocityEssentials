@@ -353,17 +353,6 @@ public class VEConfig {
     private String hwidBypassPermission = "admin.velocityessentials.hwid";
     /** 基岩版玩家跳过检查 */
     private boolean hwidSkipBedrock = true;
-    // ---------- 脱盒工具（本地代理绕过"必须装模组"） ----------
-    /** 是否识别脱盒工具：关掉后带标记的连接按普通连接处理 */
-    private boolean hwidBypassToolEnabled = true;
-    /** 是否禁止任何人使用脱盒进入：开启后连有权限的人也会被踢，关闭则有权限的人可以进 */
-    private boolean hwidBypassToolDenyAll = false;
-    /** 脱盒工具密钥：必须与 exe 内置的一致，留空 = 不识别 */
-    private String hwidBypassToolToken = "lybx-3f9a7c21d84e6b05";
-    /** 使用脱盒工具所需权限；留空 = 不校验（不建议） */
-    private String hwidBypassToolPermission = "admin.velocityessentials.bypass";
-    /** 没权限却使用脱盒工具时的踢出提示 */
-    private String hwidBypassToolKickMessage = "&b澜屿&7»&c 不要使用脱盒";
     /** HWID 被封禁时禁止执行的命令（小写）；跨服限制走"只进黑屋 + /go 不可用"，不按服务器拦 */
     private final Set<String> hwidBlockedCommands = new LinkedHashSet<>();
     /** 举报联动：仅当被举报人 HWID 已在黑名单时才下发 tempban */
@@ -991,17 +980,6 @@ public class VEConfig {
         if (hwid.get("skip-bedrock") instanceof Boolean b) {
             hwidSkipBedrock = b;
         }
-        if (hwid.get("bypass-tool") instanceof Map<?, ?> bypass) {
-            if (bypass.get("enabled") instanceof Boolean b) {
-                hwidBypassToolEnabled = b;
-            }
-            if (bypass.get("deny-all") instanceof Boolean b) {
-                hwidBypassToolDenyAll = b;
-            }
-            hwidBypassToolToken = getString(bypass, "token", hwidBypassToolToken).trim();
-            hwidBypassToolPermission = getString(bypass, "permission", hwidBypassToolPermission).trim();
-            hwidBypassToolKickMessage = getString(bypass, "kick-message", hwidBypassToolKickMessage);
-        }
         hwidBlockedCommands.clear();
         for (String command : readStringList(hwid.get("blocked-commands"))) {
             hwidBlockedCommands.add(command.toLowerCase(Locale.ROOT));
@@ -1036,11 +1014,6 @@ public class VEConfig {
     public Set<String> getHwidBypassPlayers() { return hwidBypassPlayers; }
     public String getHwidBypassPermission() { return hwidBypassPermission; }
     public boolean isHwidSkipBedrock() { return hwidSkipBedrock; }
-    public boolean isHwidBypassToolEnabled() { return hwidBypassToolEnabled; }
-    public boolean isHwidBypassToolDenyAll() { return hwidBypassToolDenyAll; }
-    public String getHwidBypassToolToken() { return hwidBypassToolToken; }
-    public String getHwidBypassToolPermission() { return hwidBypassToolPermission; }
-    public String getHwidBypassToolKickMessage() { return hwidBypassToolKickMessage; }
     public Set<String> getHwidBlockedCommands() { return hwidBlockedCommands; }
     public boolean isHwidBanOnReport() { return hwidBanOnReport; }
     public String getHwidBanOnReportDuration() { return hwidBanOnReportDuration; }

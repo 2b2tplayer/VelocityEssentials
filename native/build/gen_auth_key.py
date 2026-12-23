@@ -5,20 +5,21 @@
 # - 由密钥确定性地生成 128 字节拆分表 E，保证同一密钥每次生成的代码完全一致；
 # - 同时写入 native 头文件、代理插件 AuthKey.java、模组纯 Java 版 JavaAuthKey.java。
 #
-# 用法（在模组工程根目录）：python native/build/gen_auth_key.py
+# 用法（在模组工程根目录）：python native/build/gen_auth_key.py [版本目录...]
+# 不传版本目录时默认写入全部五个版本的 JavaAuthKey.java。
 import os
 import random
 import secrets
+import sys
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-KEY_FILE = os.path.abspath(os.path.join(ROOT, "..", "keys", "auth.key"))
-HEADER_FILE = os.path.join(ROOT, "native", "build", "auth_key.h")
+NATIVE_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+MODS_ROOT = os.path.abspath(os.path.join(NATIVE_ROOT, ".."))
+KEY_FILE = os.path.abspath(os.path.join(MODS_ROOT, "keys", "auth.key"))
+HEADER_FILE = os.path.join(NATIVE_ROOT, "build", "auth_key.h")
 PLUGIN_KEY_FILE = os.path.join(
-    ROOT, "..", "plugin", "velocity", "src", "main", "java",
+    MODS_ROOT, "plugin", "velocity", "src", "main", "java",
     "com", "bladehonor", "ve", "hwid", "AuthKey.java")
-MOD_KEY_FILE = os.path.join(
-    ROOT, "common", "src", "main", "java",
-    "suiyuan", "lanyu", "mod", "net", "JavaAuthKey.java")
+DEFAULT_VERSION_DIRS = ["1.21.11", "26.1", "26.2", "26.3", "26.4"]
 
 
 def load_key():
@@ -110,7 +111,10 @@ final class AuthKey {
     write_text(PLUGIN_KEY_FILE, text)
 
 
-def write_mod_key(table):
+def write_mod_key(table, version_dir):
+    target = os.path.join(
+        version_dir, "common", "src", "main", "java",
+        "suiyuan", "lanyu", "mod", "net", "JavaAuthKey.java")
     text = """package suiyuan.lanyu.mod.net;
 
 import javax.crypto.Mac;
@@ -167,7 +171,8 @@ public final class JavaAuthKey {
     }
 }
 """ % hex_body(table, "            ", True)
-    write_text(MOD_KEY_FILE, text)
+    write_text(target, text)
+    return target
 
 
 def write_text(path, text):
@@ -181,11 +186,15 @@ def main():
     table = encode(key)
     write_header(table)
     write_plugin_key(table)
-    write_mod_key(table)
+    if len(sys.argv) > 1:
+        version_dirs = [os.path.abspath(arg) for arg in sys.argv[1:]]
+    else:
+        version_dirs = [os.path.join(MODS_ROOT, v) for v in DEFAULT_VERSION_DIRS]
     print("密钥指纹：" + key.hex())
     print("已生成：" + HEADER_FILE)
     print("已生成：" + PLUGIN_KEY_FILE)
-    print("已生成：" + MOD_KEY_FILE)
+    for version_dir in version_dirs:
+        print("已生成：" + write_mod_key(table, version_dir))
 
 
 if __name__ == "__main__":
