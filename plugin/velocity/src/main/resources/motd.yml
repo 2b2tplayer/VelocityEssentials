@@ -1,0 +1,61 @@
+# MOTD 与维护模式：服务器列表文案/图标/人数、维护提示与白名单初始值
+# enabled: false 关闭该模块（MOTD 不再接管，维护指令保留）
+enabled: true
+
+
+
+motd:
+  # 是否接管 MOTD。关掉后服务器列表完全沿用代理 / 子服默认
+  enabled: true
+  # 多条文案，每次 ping 随机选一条（相邻两次保证不是同一条，避免"刷几次都一样"的错觉）。
+  # 写法二选一：
+  #   1) 字符串 + \n 分成两行
+  #   2) 映射写法 line1 / line2
+  # 文本按 MiniMessage 解析（<gold>、<gradient:...> 等），写错标签会自动退回 & 颜色码。
+  # 占位符：%online% %max% %totalonline% %version% %protocol% %virtualhost%
+  #   也兼容 MiniMOTD 的 <online_players> / <max_players> 写法
+  # 每条里的 icon：留空则用下面的全局 icon；也可以写 random 或图标文件名
+  # 想让某一行居中：在该行前面加 <center>，插件按字体像素宽度自动补行首空格
+  #   例：line1: "<center><gold><bold>✦ 澜屿混合服务器 ✦"
+  entries:
+    - line1: "<gradient:#61dafb:#a855f7><bold>澜屿群组服务器</bold></gradient> <gray>·</gray> <white>1.20.1</white>"
+      line2: "<gray>在线 <green>%online%</green>/<yellow>%max%</yellow> · 欢迎来到澜屿</gray>"
+      icon: ""
+    - line1: "<gradient:#f59e0b:#ef4444><bold>澜屿群组服务器</bold></gradient> <gray>·</gray> <white>生存 / 起床战争</white>"
+      line2: "<gray>在线 <green>%online%</green>/<yellow>%max%</yellow> · 拒绝外挂，绿色游戏</gray>"
+      icon: ""
+  # 全局图标：空 = 不接管；random = 从下方目录随机挑一张；其它值 = 文件名（不含 .png）
+  # 单条写了 icon 的以单条为准
+  icon: ""
+  # 图标目录（相对 plugins/PPPlugin），放 64x64 PNG
+  icons-folder: "motd-icons"
+  # 行内 <center> 的居中宽度（像素）。客户端 MOTD 区域约 320px，一般不用改
+  center-width: 320
+  # 显示的最大人数；<= 0 表示沿用代理实际上限
+  max-players: 0
+  # 在线人数显示成 ???（不暴露真实在线人数）
+  hide-player-count: false
+  # 不在"悬停查看在线玩家"列表里显示玩家名
+  disable-player-list-hover: true
+# ---------- 维护模式 ----------
+# 用 /maintenance on|off 切换。开关与白名单持久化在 plugins/PPPlugin/maintenance.yml，
+# 这里的 enabled / whitelist 只在 maintenance.yml 还不存在时作为初始值。
+
+
+
+
+
+
+
+maintenance:
+  enabled: false
+  whitelist: []
+  # 维护期间服务器列表显示的两行文案（MiniMessage，支持 MOTD 占位符）
+  motd:
+    line1: "<gradient:#f59e0b:#ef4444><bold>澜屿群组服务器</bold></gradient> <gray>·</gray> <red>维护中</red>"
+    line2: "<gray>服务器正在维护，请稍后再来</gray>"
+  # 维护时使用的图标（文件名前缀，不含 .png）；留空则沿用 motd.icon
+  icon: "maintenance"
+  # 非白名单玩家登录时看到的提示（& 颜色码）
+  kick-message: "&b澜屿»&c服务器正在维护，暂时无法进入，请稍后再试。"
+# ---------- 全服喊话 / 全服邀请 ----------

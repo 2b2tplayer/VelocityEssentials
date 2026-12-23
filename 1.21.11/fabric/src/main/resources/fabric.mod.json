@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "velocityessentials",
+  "version": "${version}",
+  "name": "VelocityEssentials",
+  "description": "VelocityEssentials客户端模组：全服消息跑马灯 + 本机硬件指纹上报（供代理端封禁联动使用）。",
+  "authors": ["VelocityEssentials"],
+  "license": "CC0-1.0",
+  "environment": "client",
+  "mixins": ["velocityessentials.mixins.json"],
+  "entrypoints": {
+    "main": ["suiyuan.lanyu.mod.fabric.LanyuFabricMod"],
+    "client": ["suiyuan.lanyu.mod.fabric.LanyuFabricClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~1.21.11",
+    "fabric-api": "*",
+    "java": ">=21"
+  }
+}

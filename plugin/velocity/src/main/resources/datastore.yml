@@ -1,0 +1,67 @@
+# 数据源：举报 / 队伍 / 玩家个人设置 / HWID 的 MySQL、LiteBans 只读库、PlayerTitle 称号库
+# enabled: false 关闭该模块（举报持久化与管理台停用，装扮/组队不落库）
+enabled: true
+
+
+report:
+  mysql:
+    # 留空即禁用存储
+    host: ""
+    port: 3306
+    database: "minecraft"
+    user: "root"
+    password: ""
+    # 表名前缀，最终表名 = 前缀 + reports（默认 minecraft 库里的 pp_reports）
+    table-prefix: "pp_"
+    # 服务器与数据库不同机/跨公网时可能要开；同机一般 false
+    use-ssl: false
+  # 被举报人超过这段时间没有再收到新举报 → 清除其全部未处理记录（默认 1800 秒 = 30 分钟）
+  target-expire-seconds: 1800
+  # 举报人离线满这段时间 → 删除他提交的未处理记录（默认 3600 秒 = 1 小时）
+  reporter-offline-expire-seconds: 3600
+  # 一个举报人同时最多保留几条有效举报（不同被举报人）；已处理或过期的会自动腾出名额
+  max-active-per-reporter: 3
+  # 清理任务执行间隔（秒）
+  cleanup-interval-seconds: 60
+# ---------- 服务器踢代理黑名单 ----------
+# 玩家从这些子服被踢出时 → 不回 hub，而是直接踢出代理。
+# 普通子服被踢时 → 自动回 hub（选最少人数大厅）。
+
+litebans-mysql:
+  enabled: false
+  # 与 LiteBans/config.yml 里的数据库一致
+  host: "127.0.0.1"
+  port: 3306
+  database: "ban"
+  user: "root"
+  password: ""
+  # LiteBans 的表前缀（默认 litebans_，主表 litebans_bans）
+  table-prefix: "litebans_"
+  # 查询结果缓存秒数：减少数据库压力；解封后最多延迟这么久才反映到变量
+  cache-seconds: 5
+  # 仅用于日志里的时间显示
+  timezone: "Asia/Shanghai"
+# ---------- F3 服务器品牌 ----------
+
+
+
+
+playertitle:
+  enabled: true
+  host: "127.0.0.1"
+  port: 3306
+  database: "playertitle"
+  user: "root"
+  password: "tKJeZrsc7CtPKExC"
+  # 称号表名（PlayerTitle 默认 title_player）
+  table: "title_player"
+  # 称号缓存秒数：换称号后最多延迟这么久生效
+  cache-seconds: 60
+# ---------- 客户端模组 / 硬件指纹（HWID） ----------
+# 客户端模组（plugins/mods 下的 Fabric 模组）进服后会上报本机硬件指纹（通道 velocityessentials:hwid），
+# 代理据此：
+#   ① 校验玩家有没有装模组（mod-check-mode 决定没装的人能不能进服）；
+#   ② 玩家被封禁时把 HWID 记进黑名单：换小号进来后只会被分配进黑屋池、且 /go 不可用
+#      （不是拒绝登录，详见下方「限制链路」）；
+#   ③ 玩家被举报时（ban-on-report）直接封禁并记录 HWID。
+

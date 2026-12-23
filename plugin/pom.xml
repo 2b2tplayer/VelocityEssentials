@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.bladehonor</groupId>
+    <artifactId>ve-plugins</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+
+    <name>VelocityEssentialss</name>
+    <description>玩法匹配插件（Velocity 主插件 + Paper 大厅桥接插件）</description>
+
+    <modules>
+        <module>velocity</module>
+        <module>paper</module>
+    </modules>
+
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- 本地 JDK / Maven 路径（与本机目录保持一致） -->
+        <jdk.home>D:\wwwroot\mc.bladehonor.icu\plugins\jdk25</jdk.home>
+        <pp.javac>${jdk.home}\bin\javac.exe</pp.javac>
+    </properties>
+
+    <repositories>
+        <repository>
+            <id>papermc</id>
+            <url>https://repo.papermc.io/repository/maven-public/</url>
+        </repository>
+    </repositories>
+</project>

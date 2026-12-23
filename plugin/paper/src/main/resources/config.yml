@@ -1,0 +1,22 @@
+# VelocityEssentialsBridge 配置
+#
+# 只有 %ban_xxx% 变量与箱子界面标题前缀需要配置这里。
+# 数据库连接不在这配 —— 封禁信息由代理（VelocityEssentials）统一查 LiteBans 数据库后
+# 通过 ve:ban 通道推送到本服，本服只做内存缓存。
+# 其它功能（/pp、/go、/hub、/gui、举报、在线人数变量）全部走插件消息，也不依赖本文件。
+
+# ---------- 界面 ----------
+gui:
+  # 箱子界面标题前缀（例：澜屿-好友菜单）；公开版改成 "VelocityEssentials-"
+  title-prefix: "澜屿-"
+
+# ---------- 文本格式 ----------
+ban-format:
+  # 永久封禁时 %ban_until% / %ban_remaining% 显示的文字
+  permanent: "永久"
+  # 没有查到有效封禁时各变量的返回值
+  empty: ""
+  # %ban_time% / %ban_until% 的日期格式（Java DateTimeFormatter 语法）
+  date-pattern: "yyyy-MM-dd HH:mm:ss"
+  # 时区：影响 %ban_time% 与 %ban_until% 的显示时间
+  timezone: "Asia/Shanghai"

@@ -1,0 +1,241 @@
+package suiyuan.lanyu.mod.client.cosmetic;
+
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
+import suiyuan.lanyu.mod.LanyuMod;
+
+/**
+ * 背饰「翅膀」渲染。
+ *
+ * <p>结构 1:1 照搬 SouthsideNextGen 的 WingsModel / WingsRenderer：
+ * <ul>
+ *   <li>模型声明尺寸 30×30（纹理实际 300×300，所以 u/v 一律按 /30 归一化）</li>
+ *   <li>只建一只翅膀，另一只靠 {@code scale(-1,1,1)} 镜像</li>
+ *   <li>wing：pivot(-2,0,0)，骨架盒 (-10,-1,-1) 10×2×2，翼面 (-10,0,0.5) 10×0×10</li>
+ *   <li>wingtip：pivot(-10,0,0) 相对 wing，骨架 10×1×1，翼面 10×0×10</li>
+ *   <li>角度：pitch -80°-cos(t)×0.2、yaw 20°+sin(t)×0.4、roll 20°、tipRoll -(sin(t+2)+0.5)×0.75</li>
+ *   <li>矩阵：body.rotate -> translate(0,0.1,0.125) -> scale(1.2)</li>
+ *   <li>贴图区域：翼面 v 8~18 / 18~28，骨架 v 0~2 / 5~7（按 30 网格）</li>
+ * </ul>
+ *
+ * <p>我们不走实体 feature 机制，而是在「实体画完之后」手工遍历在线玩家，
+ * 所以这里用 {@code scale(-1,-1,1) + translate(0,-1.501,0)} 把 LivingEntityRenderer
+ * 自带的那层模型坐标系翻转手动补上，之后的所有坐标都能直接沿用样本的像素值。
+ */
+public final class CosmeticRenderer {
+
+    private static final Identifier WINGS = LanyuMod.id("textures/cosmetic/wings.png");
+
+    /** 1 模型像素 = 1/16 块 */
+    private static final float PX = 1.0F / 16.0F;
+    /** 纹理声明尺寸（样本 TexturedModelData.of(data, 30, 30)） */
+    private static final float TEX = 30.0F;
+
+    /** 扇动周期 1 秒（样本 millis % 1000） */
+    private static final float PERIOD_MS = 1000.0F;
+
+    private CosmeticRenderer() {
+    }
+
+    /**
+     * 世界渲染阶段调用（实体已画完）。
+     *
+     * @param pose   世界渲染的位姿栈（此时已完成视角旋转，尚未减去相机位置）
+     * @param camera 主相机，用来把世界坐标转成相机相对坐标
+     */
+    public static void render(PoseStack pose, Camera camera) {
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        if (level == null || camera == null || CosmeticState.isEmpty()) {
+            return;
+        }
+
+        // 翼面和骨架共用同一张贴图 => 同一个 RenderType，一个缓冲区就够
+        ByteBufferBuilder builder = new ByteBufferBuilder(65536);
+        try {
+            MultiBufferSource.BufferSource buffers = MultiBufferSource.immediate(builder);
+            // 与样本一致：cutout + 不剔除背面（翼面是零厚度平面片，必须这样才不会从背面消失）
+            VertexConsumer vc = buffers.getBuffer(RenderTypes.entityCutoutNoCull(WINGS));
+            Vec3 cam = camera.position();
+            float partial = camera.getPartialTickTime();
+            float time = (System.currentTimeMillis() % (long) PERIOD_MS) / PERIOD_MS * Mth.TWO_PI;
+
+            for (AbstractClientPlayer player : level.players()) {
+                if (!hasWings(player)) {
+                    continue;
+                }
+                drawWings(pose, vc, cam, player, partial, time);
+            }
+            buffers.endBatch();
+        } finally {
+            builder.close();
+        }
+    }
+
+    private static boolean hasWings(AbstractClientPlayer player) {
+        if (!CosmeticState.BACK_WINGS.equals(
+                CosmeticState.get(player.getUUID(), CosmeticState.CATEGORY_BACK))) {
+            return false;
+        }
+        return !player.isSpectator() && !player.isInvisible();
+    }
+
+    private static void drawWings(PoseStack pose, VertexConsumer vc, Vec3 cam,
+                                  AbstractClientPlayer player, float partial, float time) {
+        Vec3 pos = player.getPosition(partial);
+        float bodyYaw = Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot);
+
+        pose.pushPose();
+        pose.translate(pos.x - cam.x, pos.y - cam.y, pos.z - cam.z);
+        // 与实体渲染一致：模型空间里 +Z 是背后
+        pose.mulPose(new Quaternionf().rotateY((float) Math.toRadians(180.0 - bodyYaw)));
+
+        // 把 LivingEntityRenderer 自带的模型坐标系补上（-1,-1,1 翻转 + 抬到身体高度），
+        // 之后就能直接使用样本里的像素坐标与矩阵顺序
+        pose.scale(-1.0F, -1.0F, 1.0F);
+        pose.translate(0.0F, -1.501F, 0.0F);
+
+        // 样本 renderWingsFor：body.rotate -> translate(0,0.1,0.125) -> scale(1.2)
+        pose.translate(0.0F, 0.1F, 0.125F);
+        pose.scale(1.2F, 1.2F, 1.2F);
+
+        // 第一只
+        oneWing(pose, vc, time);
+        // 第二只：X 轴镜像
+        pose.pushPose();
+        pose.scale(-1.0F, 1.0F, 1.0F);
+        oneWing(pose, vc, time);
+        pose.popPose();
+
+        pose.popPose();
+    }
+
+    /** 画一只翅膀：wing + wingtip，角度公式与样本 WingsModel.setAngles 完全一致 */
+    private static void oneWing(PoseStack pose, VertexConsumer vc, float time) {
+        float pitch = (float) Math.toRadians(-80.0) - Mth.cos(time) * 0.2F;
+        float yaw = (float) Math.toRadians(20.0) + Mth.sin(time) * 0.4F;
+        float roll = (float) Math.toRadians(20.0);
+        float tipRoll = -(Mth.sin(time + 2.0F) + 0.5F) * 0.75F;
+
+        pose.pushPose();
+        pose.translate(-2.0F * PX, 0.0F, 0.0F);
+        // 与 ModelPart.translateAndRotate 一致：Z -> Y -> X
+        pose.mulPose(new Quaternionf().rotateZ(roll));
+        pose.mulPose(new Quaternionf().rotateY(yaw));
+        pose.mulPose(new Quaternionf().rotateX(pitch));
+
+        // wing 翼膜：cuboid(-10, 0, 0.5, 10, 0, 10)，贴图 v 8~18
+        membrane(vc, pose.last(), -10.0F, 0.0F, 10.0F, 10.0F, 0.0F, 8.0F, 10.0F);
+        // wing 骨架：10×2×2，贴图 v 0~2
+        skeleton(vc, pose.last(), -10.0F, 0.0F, 1.0F, 0.0F);
+
+        // wingtip：pivot 在主翼末端
+        pose.translate(-10.0F * PX, 0.0F, 0.0F);
+        pose.mulPose(new Quaternionf().rotateZ(tipRoll));
+        // 关键：翼尖绕连接点旋转后，骨架盒端面（y=±1）的 x 会偏出 sin(tipRoll)（最大 0.9px），
+        // 与主翼骨架的垂直端面之间形成一道楔形缝。把翼尖骨架往内侧多延 2px 填住它，
+        // 这截埋在主翼下面，不影响外形。翼膜不动，仍是标准 10px。
+        // 翼膜：贴图 v 18~28
+        membrane(vc, pose.last(), -10.0F, 0.0F, 10.0F, 10.0F, 0.0F, 18.0F, 10.0F);
+        // 翼尖骨架：10×1×1，贴图 v 5~7，向内延长 2px 盖住旋转造成的楔形缝
+        skeleton(vc, pose.last(), -10.0F, 2.0F, 0.5F, 5.0F);
+
+        pose.popPose();
+    }
+
+    /**
+     * 零厚度翼面：模型 XZ 平面上的一块 10×10 像素。
+     *
+     * @param x0 起始 x（像素）
+     * @param z0 起始 z（像素）
+     * @param w  沿 x 的长度（像素）
+     * @param d  沿 z 的深度（像素）
+     * @param u0 贴图 u 起点（30 网格）
+     * @param v0 贴图 v 起点（30 网格）
+     */
+    private static void membrane(VertexConsumer vc, PoseStack.Pose pose,
+                                 float x0, float z0, float w, float d, float u0, float v0,
+                                 float uvW) {
+        float x1 = x0 + w;
+        float z1 = z0 + d;
+        float uA = u0 / TEX;
+        float uB = (u0 + uvW) / TEX;
+        float vA = v0 / TEX;
+        float vB = (v0 + d) / TEX;
+        // 贴图这一格里是「翼根在右、翼尖在左、骨架在上、膜向下」：
+        // u 保持原样（x0 是翼尖 -> uA 图左；x1 是翼根 -> uB 图右），
+        // v 要翻（近端 z0 取图像下沿，垂下的 z1 取图像上沿），否则整只翅膀会倒挂
+        quad(vc, pose,
+                x1 * PX, 0.0F, z0 * PX, uB, vB,
+                x0 * PX, 0.0F, z0 * PX, uA, vB,
+                x0 * PX, 0.0F, z1 * PX, uA, vA,
+                x1 * PX, 0.0F, z1 * PX, uB, vA);
+    }
+
+    /**
+     * 骨架：一根 2px 见方的实体骨条，六个面全画。
+     *
+     * @param xFrom  起点 x（像素，外侧）
+     * @param xTo    终点 x（像素，根部）
+     * @param half   截面半宽（像素）
+     * @param vStart 贴图骨架带的 v 起点（30 网格）
+     */
+    private static void skeleton(VertexConsumer vc, PoseStack.Pose pose,
+                                 float xFrom, float xTo, float half, float vStart) {
+        float x0 = xFrom * PX;
+        float x1 = xTo * PX;
+        float y0 = -half * PX;
+        float y1 = half * PX;
+        // 3D 骨架：截面 2half × 2half，以翼膜所在平面为中心（z 取 -half ~ half）
+        float z0 = -half * PX;
+        float z1 = half * PX;
+        float uA = 0.0F;
+        float uB = 10.0F / TEX;
+        float vA = vStart / TEX;
+        float vB = (vStart + half * 2.0F) / TEX;
+        // ±Z
+        quad(vc, pose, x1, y0, z0, uB, vB, x0, y0, z0, uA, vB, x0, y1, z0, uA, vA, x1, y1, z0, uB, vA);
+        quad(vc, pose, x0, y0, z1, uA, vB, x1, y0, z1, uB, vB, x1, y1, z1, uB, vA, x0, y1, z1, uA, vA);
+        // ±Y
+        quad(vc, pose, x1, y0, z0, uB, vB, x1, y0, z1, uB, vA, x0, y0, z1, uA, vA, x0, y0, z0, uA, vB);
+        quad(vc, pose, x0, y1, z0, uA, vB, x0, y1, z1, uA, vA, x1, y1, z1, uB, vA, x1, y1, z0, uB, vB);
+        // ±X 端面
+        quad(vc, pose, x0, y0, z1, uA, vB, x0, y0, z0, uA, vA, x0, y1, z0, uB, vA, x0, y1, z1, uB, vB);
+        quad(vc, pose, x1, y0, z0, uA, vB, x1, y0, z1, uA, vA, x1, y1, z1, uB, vA, x1, y1, z0, uB, vB);
+    }
+
+    private static void quad(VertexConsumer vc, PoseStack.Pose pose,
+                             float x1, float y1, float z1, float u1, float v1,
+                             float x2, float y2, float z2, float u2, float v2,
+                             float x3, float y3, float z3, float u3, float v3,
+                             float x4, float y4, float z4, float u4, float v4) {
+        vert(vc, pose, x1, y1, z1, u1, v1);
+        vert(vc, pose, x2, y2, z2, u2, v2);
+        vert(vc, pose, x3, y3, z3, u3, v3);
+        vert(vc, pose, x4, y4, z4, u4, v4);
+    }
+
+    private static void vert(VertexConsumer vc, PoseStack.Pose pose,
+                             float x, float y, float z, float u, float v) {
+        vc.addVertex(pose, x, y, z)
+                .setColor(255, 255, 255, 255)
+                .setUv(u, v)
+                .setOverlay(OverlayTexture.NO_OVERLAY)
+                // 全亮光照，夜里也能看清，也不受玩家身上阴影影响
+                .setLight(LightTexture.FULL_BRIGHT)
+                .setNormal(pose, 0.0F, 0.0F, 1.0F);
+    }
+}

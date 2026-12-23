@@ -1,0 +1,220 @@
+# ============================================================
+#  组队（Party）+ 好友（Friends）系统
+#  配置结构仿照 PartyAndFriends（PAF），文案与功能均为中文。
+#
+#  enabled: false 关闭整个模块（/party、/zd、/friend、/hy 与组队/好友 GUI 都不再注册）
+#  组队别名：/zd = /party     好友别名：/hy = /friend
+# ============================================================
+enabled: true
+
+# ------------------------------------------------------------
+# 数据库（队伍、好友关系、好友设置需要落库；不填则沿用 datastore.yml 的 report.mysql）
+# 这里留空表示“沿用 report.mysql”，填写后以本段为准。
+# ------------------------------------------------------------
+MySQL:
+  Host: ''
+  Port: 3306
+  UseSSL: false
+  Username: ''
+  Password: ''
+  Database: ''
+  # 表前缀：队伍表为 <前缀>parties / <前缀>party_members，
+  # 好友表为 <前缀>friends，好友设置为 <前缀>friend_settings
+  TablePrefix: 've_'
+
+General:
+  # 语言标记（目前只有中文文案，保留该键与 PAF 对齐）
+  Language: zh_CN
+  # 玩家上线时，如果他有未处理的好友申请就提示一次
+  SendFriendRequestNotificationOnJoin: true
+  # 好友切换子服时通知他的好友（PAF: SendMessageToFriendsOnServerSwitch）
+  SendMessageToFriendsOnServerSwitch: false
+  # 是否关闭“队长跨服自动把全队拉过去”（PAF 同名选项）
+  # 关闭后仍然可以用 /zd t 手动集合；队伍设置里的“自动集合”也照常生效
+  DisableAutomaticPartyServerSwitching: false
+  # 队长进入这些服务器时不自动集合（大厅一般放这里；servers.yml 里登记的大厅也会被自动跳过）
+  PartyDoNotJoinTheseServers:
+    - lobby
+    - lobby1
+    - lobby2
+  # 成员入队后延迟多少秒再自动跟随队长（0 = 立即）
+  PartyJoinDelayInSeconds: 0
+  # 在这些服务器上禁止使用组队 / 好友命令（登录服常用）
+  DisabledServers:
+    - login1
+    - login2
+
+Party:
+  # ----------------------------------------------------------
+  # 队伍人数上限。Default = 0 表示不限人数
+  # NoLimitPermission 非空时，拥有该权限的玩家不受上限限制
+  # AddSlotsPermissions 下每一节：Permission = 权限节点，SlotsToAdd = 额外增加的人数
+  # ----------------------------------------------------------
+  MaxPlayersPerParty:
+    Default: 0
+    NoLimitPermission: ''
+    AddSlotsPermissions:
+      Premium:
+        Permission: de.simonsator.partyandfriends.party.addslots.premium
+        SlotsToAdd: 5
+      SuperPremium:
+        Permission: de.simonsator.partyandfriends.party.addslots.superpremium
+        SlotsToAdd: 10
+  # 队长离线多少秒后自动解散队伍（默认 300 = 5 分钟）
+  # 队长在这段时间内重新上线则计时清零；也可用 /zd leader <玩家> 转让队长
+  LeaderOfflineDisbandSeconds: 300
+  # 组队码：4-6 位纯数字（手机端与聊天栏都好输入）
+  JoinCode:
+    MinLength: 4
+    MaxLength: 6
+    DigitsOnly: true
+  # 新建队伍默认是否开启“入队审核”（队长可随时用 /zd settings 修改）
+  RequireApproveByDefault: true
+  # 新建队伍默认是否开启“队长跨服自动集合”（队长可随时修改）
+  AutoGatherByDefault: true
+  # 邀请的有效期（秒）；超过后邀请自动作废
+  InvitationTimeoutSeconds: 60
+  # 入队申请的有效期（秒）；队长不处理则自动作废
+  JoinRequestTimeoutSeconds: 60
+  Join:
+    # 玩家入队后自动传送到队长所在服务器（PAF 同名选项）
+    AutoJoinLeaderServer: true
+
+Friends:
+  # 好友申请的有效期（秒）
+  RequestTimeoutSeconds: 60
+  # 好友上限（0 = 不限）
+  MaxFriends: 0
+  # /friend list 每页显示的数量
+  ListEntriesPerPage: 10
+  # 好友列表里是否显示对方所在服务器
+  ShowServer: true
+
+# ------------------------------------------------------------
+# 命令名与别名（改完需重启代理生效；第一项是主命令名）
+# ------------------------------------------------------------
+Commands:
+  Party:
+    TopCommands:
+      Party:
+        Names:
+          - party
+          - zd
+        Disabled: false
+      PartyChat:
+        Names:
+          - partychat
+          - pc
+        Disabled: false
+    SubCommands:
+      Invite:
+        Names:
+          - invite
+          - yq
+      Join:
+        Names:
+          - join
+          - j
+      Deny:
+        Names:
+          - deny
+          - no
+      Kick:
+        Names:
+          - kick
+          - k
+      Info:
+        Names:
+          - info
+          - i
+      List:
+        Names:
+          - list
+          - l
+      Leave:
+        Names:
+          - leave
+          - q
+      Chat:
+        Names:
+          - chat
+          - msg
+      Leader:
+        Names:
+          - leader
+          - lead
+          - transfer
+      Settings:
+        Names:
+          - settings
+          - setting
+          - s
+  Friends:
+    TopCommands:
+      Friend:
+        Names:
+          - friend
+          - hy
+        Disabled: false
+      Reply:
+        Names:
+          - reply
+          - r
+        Disabled: false
+      MSG:
+        Names:
+          - msg
+          - fmsg
+        Disabled: false
+    SubCommands:
+      Accept:
+        Names:
+          - accept
+          - approve
+      Add:
+        Names:
+          - add
+          - addfriend
+      Deny:
+        Names:
+          - deny
+          - reject
+      List:
+        Names:
+          - list
+          - info
+      MSG:
+        Names:
+          - msg
+          - message
+      Remove:
+        Names:
+          - remove
+          - delete
+      Jump:
+        Names:
+          - jump
+          - jumpto
+      Settings:
+        Names:
+          - settings
+          - setting
+
+# ------------------------------------------------------------
+# 箱子 GUI（Java 版由子服绘制，基岩版由代理发送原生表单）
+# ------------------------------------------------------------
+GUI:
+  Enabled: true
+  # 好友列表箱子：54 = 6 排；EntriesPerPage 为每页好友数
+  FriendMenu:
+    Size: 54
+    EntriesPerPage: 10
+    ShowServer: true
+  # 队伍箱子最小行数（5 排 = 45 格）
+  PartyMenu:
+    MinimumLines: 5
+  # 设置箱子尺寸（27 = 3 排）
+  SettingsMenu:
+    Size: 27
+  # 切换“隐藏模式”等操作后是否发提示（与 PAF 对齐，预留）
+  ChangedHideModeMessage: true

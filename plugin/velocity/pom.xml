@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.bladehonor</groupId>
+        <artifactId>ve-plugins</artifactId>
+        <version>1.0.0</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>ve-velocity</artifactId>
+    <packaging>jar</packaging>
+    <name>VelocityEssentials-Velocity</name>
+    <description>玩法匹配插件 - /pp 匹配并优先分配到人数较多的服务器</description>
+
+    <properties>
+        <java.version>25</java.version>
+        <!-- Floodgate（基岩版）版本：只用于编译期，运行时由代理上的 Floodgate 插件提供 -->
+        <floodgate.version>2.2.5-SNAPSHOT</floodgate.version>
+    </properties>
+
+    <repositories>
+        <repository>
+            <id>opencollab-snapshots</id>
+            <url>https://repo.opencollab.dev/maven-snapshots/</url>
+        </repository>
+        <repository>
+            <id>opencollab-releases</id>
+            <url>https://repo.opencollab.dev/main/</url>
+        </repository>
+    </repositories>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.velocitypowered</groupId>
+            <artifactId>velocity-api</artifactId>
+            <version>4.0.0</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!--
+            Netty：仅用于在大厅玩家连接上挂一个只读的移动包观察器
+            （读取原始包 ID 与包体长度，不修改任何数据）。
+            运行时代理由自身提供 Netty，所以 scope 为 provided。
+        -->
+        <dependency>
+            <groupId>io.netty</groupId>
+            <artifactId>netty-transport</artifactId>
+            <version>4.1.49.Final</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.netty</groupId>
+            <artifactId>netty-buffer</artifactId>
+            <version>4.1.49.Final</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!--
+            Floodgate（基岩版互通）+ 它内含的 Cumulus 表单库，仅供编译期使用（provided）：
+            代理上装了 Floodgate 才有这些类，所以运行时会先做可用性探测，
+            没装时基岩版玩家自动退回聊天栏文本界面（见 PartyForms.isAvailable()）。
+
+            注意 classifier 必须是 unshaded：Floodgate 的快照仓库里
+            velocity 模块只发布了 unshaded（未重定位）那一份 jar，没有主 jar。
+        -->
+        <dependency>
+            <groupId>org.geysermc.floodgate</groupId>
+            <artifactId>velocity</artifactId>
+            <version>${floodgate.version}</version>
+            <classifier>unshaded</classifier>
+            <scope>provided</scope>
+        </dependency>
+
+        <!--
+            MySQL 驱动：举报记录持久化（/gm1 的举报列表与超时清理都建立在它上面）。
+            代理的插件类加载器是每个插件独立的，打进来不会跟别的插件撞车；
+            因此用 shade 直接打包 <b>不做重定位</b> —— 重定位后
+            Class.forName("com.mysql.cj.jdbc.Driver") 这种按名字加载的写法会失效。
+        -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <version>8.2.0</version>
+        </dependency>
+
+        <!--
+            以下依赖只为并入的 VelocityToolbox 模块编译使用（provided）：
+            运行时都由 Velocity 代理自身提供，不额外打包。
+        -->
+        <dependency>
+            <groupId>org.spongepowered</groupId>
+            <artifactId>configurate-yaml</artifactId>
+            <version>4.2.0</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.google.code.gson</groupId>
+            <artifactId>gson</artifactId>
+            <version>2.10.1</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.google.inject</groupId>
+            <artifactId>guice</artifactId>
+            <version>6.0.0</version>
+            <scope>provided</scope>
+        </dependency>
+        <!-- 固定版本，避免离线环境去解析未缓存的传递依赖 -->
+        <dependency>
+            <groupId>com.google.errorprone</groupId>
+            <artifactId>error_prone_annotations</artifactId>
+            <version>2.28.0</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>net.kyori</groupId>
+            <artifactId>adventure-text-minimessage</artifactId>
+            <version>4.20.0</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>net.kyori</groupId>
+            <artifactId>adventure-text-serializer-plain</artifactId>
+            <version>4.20.0</version>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>VelocityEssentials-${project.version}</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.13.0</version>
+                <configuration>
+                    <source>${java.version}</source>
+                    <target>${java.version}</target>
+                    <proc>none</proc>
+                    <fork>true</fork>
+                    <executable>${pp.javac}</executable>
+                </configuration>
+            </plugin>
+            <!-- 把 MySQL 驱动打进插件 jar：代理上不需要额外放驱动，配好 config.yml 即可用 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-shade-plugin</artifactId>
+                <version>3.5.1</version>
+                <executions>
+                    <execution>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>shade</goal>
+                        </goals>
+                        <configuration>
+                            <createDependencyReducedPom>false</createDependencyReducedPom>
+                            <filters>
+                                <filter>
+                                    <artifact>*:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/*.SF</exclude>
+                                        <exclude>META-INF/*.DSA</exclude>
+                                        <exclude>META-INF/*.RSA</exclude>
+                                        <exclude>module-info.class</exclude>
+                                        <exclude>META-INF/versions/*/module-info.class</exclude>
+                                    </excludes>
+                                </filter>
+                            </filters>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

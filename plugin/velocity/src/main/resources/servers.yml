@@ -1,0 +1,81 @@
+# 服务器池：玩法(modes)、回大厅(hubs)、/go 别名(go-servers)
+# enabled: false 关闭该模块（/pp、/go、/hub 不再注册）
+enabled: true
+
+# ============================================================
+#  VelocityEssentials 玩法匹配配置
+# ============================================================
+#
+# modes: 玩法名称（由管理员自定义，玩家用 /pp <玩法> 匹配）
+#        名称不区分大小写，可包含中文
+#
+#        每个玩法可配置四个匹配池：
+#          servers:               Java 版匹配池
+#          bedrock-servers:       基岩版（Floodgate）匹配池
+#          black-servers:         Java 版黑屋池（未通过 bind 认证的玩家）
+#          bedrock-black-servers: 基岩版黑屋池（未通过 bind 认证的玩家）
+#        - 服务器名必须与 velocity.toml 中 [servers] 的键完全一致
+#        - 值是人数上限，满了就不再分配（全部满员 => 按"没有空闲房间"处理）
+#        - 匹配时优先选择"当前人数较多且未满"的服务器，把玩家集中起来
+#        - 某个玩法只配了 servers 时，两种平台的玩家共用该池
+#
+#        【黑屋池机制】当正常匹配池中出现"需要认证才能加入"的服务器
+#        （即 BindProvider.isDeniedServer 返回 true 的服务器）时：
+#          - 已认证玩家 → 照常在正常池匹配
+#          - 未认证玩家 → 转入本玩法的黑屋池匹配（同样分 Java / 基岩版）
+#          - 未配置黑屋池（或黑屋全满）→ 回退正常池，由 bind 自身的拦截逻辑处理
+#
+#        兼容旧写法：直接写 "服务器名: 人数"，等同于只配置 servers（Java 池）
+#
+# ---------- /go 快速传送 ----------
+# 玩家可用 /go <别名> 直接传送到指定服务器，不需要走匹配流程。
+# 别名（key）由你自定义（可以是中文、拼音、缩写），值（value）必须是
+# velocity.toml 中 [servers] 节注册的服务器名，大小写敏感。
+# /go 发起的跨服会自动放行（不受 server-guard 拦截）。
+# 留空即禁用（/go 只有在配置了至少一条别名时才有意义）。
+go-servers:
+  # 大厅: "lobby-main"
+  # 生存: "survival-1"
+  # 起床: "bedwars-1"
+# ---------- 玩法匹配（/pp） ----------
+
+modes:
+  # 玩法：生存
+  生存:
+    # 服务器列表写法：不写人数，人数上限自动从子服 ping 结果获取（推荐）
+    servers:
+      - survival-1
+      - survival-2
+    bedrock-servers:
+      - survival-be-1
+    # 黑屋池（未通过 bind 认证的玩家在这里匹配；不配则回退正常池）
+    black-servers:
+      - survival-black-1
+    bedrock-black-servers:
+      - survival-black-be-1
+  # 玩法：起床战争
+  # 映射写法：数字 = 该服人数上限，会覆盖子服 ping 上报的上限（用于限制实际可进人数）
+  起床战争:
+    servers:
+      bedwars-1: 32
+      bedwars-2: 32
+      bedwars-3: 32
+    bedrock-servers:
+      bedwars-be-1: 32
+    black-servers:
+      bedwars-black-1: 32
+    bedrock-black-servers:
+      bedwars-black-be-1: 32
+# ---------- 匹配参数 ----------
+
+hubs:
+  "1": "lobby-main"
+  "2": "lobby-cn"
+# 大厅编号也支持非数字字符串：
+#   alpha: "lobby-alpha"
+# 留空则 /hub 无参数时无法自动选大厅。
+# ---------- 组队系统（/zd /party） ----------
+# 玩家用 /zd c 创建队伍并生成组队码，其他玩家用 /zd j <码> 加入。
+# 队伍数据只存在内存里（代理重启即清空），成员的平台设置会影响匹配池：
+#   policy=java  → 只用 Java 池；policy=bedrock → 只用基岩版池；
+#   policy=mixed → 合并两个池（即使 floodgate.separate-pools 开着也合并）

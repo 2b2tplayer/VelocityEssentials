@@ -1,0 +1,36 @@
+name: VelocityEssentialsBridge
+version: 1.0.0
+main: com.bladehonor.ve.paper.VEBridgePlugin
+api-version: '1.20'
+folia-supported: true
+author: bladehonor
+description: 匹配插件大厅桥接 - 将 /pp、/go 命令转发给 Velocity 代理，并提供在线人数变量
+softdepend: [PlaceholderAPI]
+commands:
+  pp:
+    description: 按玩法匹配进入服务器
+    usage: /pp <玩法>
+    aliases: [match]
+  go:
+    description: 快速传送到指定服务器
+    usage: /go <别名>
+  hub:
+    description: 回大厅（转发给 Velocity 代理挑选人数最少的大厅）
+    usage: /hub [大厅编号]
+    aliases: [lobby]
+  backlogin:
+    description: 从小黑屋返回登录服（转发给 Velocity 代理执行）
+    usage: /backlogin
+    aliases: [bl]
+  gui:
+    description: 总台（组队 / 举报 / 返回大厅，转发给代理按平台分流）
+    usage: /gui
+    aliases: [menu]
+  gm1:
+    description: 举报管理台（管理员：查看全部举报 / 点头像隐身传送 / 点观察对象进处罚界面）
+    usage: /gm1
+    permission: admin.velocityessentials.report
+  ppbridge:
+    description: 大厅桥接自检状态
+    usage: /ppbridge status
+    aliases: [ppb]

@@ -1,0 +1,142 @@
+# 客户端注入 / 作弊检测
+# 模组上报的原始数据可用 /ve debug <玩家> 查看
+#
+# 匹配规则：不区分大小写、子串匹配
+# 自动封禁开关：ban-on-report 开启后，命中 known-* 任意一项即自动按 ban-duration 下发
+#               /tempban，由控制台身份执行，不需要管理员在线；同一玩家同一会话内命中项未变化
+#               时不重复下发，避免每 60s 扫描都刷一次 LiteBans 日志。
+
+enabled: true
+
+# 注入检测强度（对所有人生效，管理员没有特权）：
+#   1 = 不检测（只采集环境快照，不提示、不进黑屋、不封禁）
+#   2 = 检测到进黑屋（HWID 加入黑名单 + 匹配只进黑屋池，并写日志到下面的目录）
+#   3 = 检测到直接封禁（按 ban-duration / ban-reason 下发 /tempban）
+#   4 = 检测到先进黑屋，之后只有玩家被举报才封禁；
+#       举报时目标不在线或未登录则无效（不会补封）
+inject-mode: 3
+
+# 命中日志保存目录（相对插件目录，自动创建）；留空 = 不写文件
+inject-log-folder: "logs"
+
+# 允许的最低模组版本（低于它的客户端会被踢出，提示"请更新客户端版本"）
+# 发新版模组时改这里即可，不需要重新编译插件；留空表示不检查版本
+min-mod-version: "1.2.0"
+
+# 命中自动封禁（时长按 LiteBans 语法：3650d = 约十年）
+ban-on-report: true
+ban-duration: "3650d"
+ban-reason: "注入作弊程序"
+
+# 命中下列任意一项即视为"确证"
+# 注入参数（-javaagent / -agentlib 等原始参数）
+known-agents:
+  - "vape"
+  - "injector"
+
+# 已加载 DLL（按路径子串匹配）
+known-dlls:
+  - "vape"
+  - "injector"
+  - "cheatengine"
+  - "xenos"
+  - "extremeinjector"
+  - "frida"
+  - "squalr"
+  - "wemod"
+
+# 运行中的进程名
+# 注意：进程名撞名概率高（injector.exe / x64dbg 之类），只用于提示管理员，
+#      不参与自动封禁判定，删掉也不影响其它规则
+known-processes:
+  - "vape"
+  - "injector"
+  - "cheatengine"
+  - "x64dbg"
+  - "x32dbg"
+  - "ollydbg"
+  - "ida64"
+  - "ida32"
+  - "processhacker"
+  - "dnspy"
+  - "frida"
+  - "squalr"
+  - "wemod"
+  - "extremeinjector"
+  - "xenos"
+
+# 已装模组（模组 id@version）
+known-mods:
+  - "vape"
+  - "wurst"
+  - "meteor-client"
+  - "aristois"
+  - "impact"
+  - "bleachhack"
+  - "liquidbounce"
+  - "novoline"
+  - "sigma"
+
+# native 核心 / 客户端启发式上报的标记
+known-flags:
+  - "memory_module"
+  - "phantom_module"
+  - "manual_map"
+  - "injected"
+  # unsigned_module 不再自动封禁：正常模组会把 JNI 原生库解压到临时目录且无签名（如 c2me），
+  # 只在管理员提示里出现，由人工判断
+  - "obfuscated_module"
+  # DLL 直接读注册表与 JVM 读取结果不一致 = 设备码被篡改
+  - "hwid_mismatch"
+  # 设备码采集 API（RegGetValueW / GetVolumeInformationW / DeviceIoControl /
+  # GetSystemFirmwareTable / GetAdaptersAddresses）被 inline hook 或改写了 IAT
+  # 正常软件不会去 hook 这些函数，命中即可确证是 HWID 伪装程序
+  - "hwid_api_hook"
+  # 模块 / 进程 / -javaagent 路径里出现 HWID 伪装器特征
+  - "hwid_spoofer"
+  # 我们自己的反作弊 DLL 代码段被改写（打补丁 / inline hook）
+  - "tamper"
+  # 线程起始地址不在任何模块内（CreateRemoteThread / 反射注入）
+  - "unbacked_thread"
+  # 环境变量被塞入 -javaagent 等参数
+  - "java_agent_env"
+  # JDK 21 动态加载 agent 的告警（JEP 451）
+  - "jvm_dynamic_agent"
+  # 运行时 Instrumentation / retransform / attach 痕迹
+  - "jvm_instrument"
+  - "jvm_retransform"
+  - "jvm_attach"
+  # 被调试器附加
+  - "debugger"
+  # 私有内存里的 PE 映像不在 PEB 模块链中（反射注入 / 手工映射 / 摘链）
+  - "hidden_image"
+  # PEB 加载器链断裂或与系统枚举结果不符（摘链隐藏模块）
+  - "peb_unlinked"
+  # IAT 导入项被改写：本身已上报，默认不自动确证
+  # （部分杀软 / 游戏覆盖层会合法 hook 导入表，误报风险高，需要时取消下面注释）
+  # - "iat_hook"
+
+# 模组白名单：开启后，白名单外的模组会被记录并联动黑屋处理
+# 关闭后只按 known-mods 黑名单判定
+mod-whitelist:
+  enabled: false
+  allow:
+    - "velocityessentials"
+    - "fabric-api"
+    - "fabricloader"
+    - "sodium"
+    - "lithium"
+    - "iris"
+    - "indium"
+    - "krypton"
+    - "ferritecore"
+    - "memoryleakfix"
+    - "c2me"
+    - "modernfix"
+    - "noisium"
+    - "entityculling"
+    - "dynamic-fps"
+    - "appleskin"
+    - "modmenu"
+    - "cloth-config"
+

@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "suiyuan.lanyu.mod.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "MinecraftMixin",
+    "PackSelectionScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -1,0 +1,70 @@
+# 社交：全服喊话(/hh)、全服邀请(/yq)、全服公告(/gg)、定时公告
+# enabled: false 关闭该模块（这些指令与定时公告不再启用）
+enabled: true
+
+
+
+
+
+social:
+  # 全服喊话：/hh <内容>（命令名和别名可改，改完重启代理生效）
+  # 广播格式：&e%player% &7> &f%message% &8(来自全服喊话)
+  shout:
+    enabled: true
+    command: "hh"
+    aliases:
+      - "quanfu"
+    # 使用权限；留空 = 所有玩家可用
+    permission: ""
+    # 拥有该权限的玩家无视冷却（管理员权限）
+    bypass-cooldown-permission: "admin.velocityessentials.shout"
+    cooldown-seconds: 30
+    # 内容最大长度（按字符计，含 & 颜色代码）
+    max-length: 120
+    # %playertitle% = 玩家佩戴的称号（来自 title_player 表，没有则自动省略）
+    # %player% = 玩家名，%message% = 消息内容；支持 & 颜色代码
+    format: "%playertitle%&e%player% &7> &f%message% &8(来自全服喊话)"
+  # 全服邀请：/yq [附加内容]（可不带内容；/yq accept <玩家> / /yq hide <玩家> 由按钮触发）
+  # 第一行格式：&e%player% &7> 玩家 &f%target% &7邀请加入 &b%mode%
+  # 附加内容格式：&e%player% &7> &f%extra% &8(来自全服邀请)
+  invite:
+    enabled: true
+    command: "yq"
+    aliases:
+      - "invite"
+    permission: ""
+    bypass-cooldown-permission: "admin.velocityessentials.invite"
+    cooldown-seconds: 60
+    # 邀请有效期（秒），过期后点「同意」无效
+    expire-seconds: 120
+    # 点「不再显示」后的屏蔽时长（分钟）
+    hide-minutes: 30
+    format: "%playertitle%&e%player% &7> 玩家 &f%target% &7邀请加入 &b%mode%"
+    button-accept: "&a[同意]"
+    button-hide: "&c[不再显示]"
+    extra-format: "&e%player% &7> &f%extra% &8(来自全服邀请)"
+    # 同意邀请后显示的 title；%mode% = 模式名称
+    title-main: "&a已同意邀请"
+    title-sub: "&7正在发送到 &b%mode%"
+  # 全服公告：/gg <内容> → 全服发送 [公告] 内容（默认仅管理员可用）
+  # 格式：&c[公告] &f%content%；内容支持 MiniMessage 与 & 颜色代码
+  gg:
+    enabled: true
+    command: "gg"
+    aliases:
+      - "quangao"
+    # 使用权限；留空 = 所有玩家（默认只给管理员）
+    permission: "admin.velocityessentials.announce"
+    cooldown-seconds: 5
+    format: "&c[公告] &f%content%"
+  # 定时全服公告（等价于 SimpleAnnouncement）：每 interval-seconds 秒循环发送一条
+  # messages 支持 MiniMessage：<gradient> <rainbow> <bold> <click> <hover> 等
+  auto-announce:
+    enabled: true
+    interval-seconds: 300
+    messages:
+      - "<gradient:red:blue>欢迎来到服务器!</gradient>"
+      - "<gradient:aqua:blue><bold>服务器公告</bold></gradient>\n<gray>每天 <red>04:00 - 05:00</red> 服务器例行重启，请提前下线，避免数据丢失。</gray>\n<gray>全服喊话：<yellow>/hh <内容></yellow> 发送全服喊话。</gray>\n<gray>跨服邀请：<yellow>/yq</yellow> 邀请全服玩家到你当前所在的服务器。</gray>"
+    # 说明：以上所有全服消息（喊话 / 邀请 / 公告 / 定时公告）都会跳过 kick-blacklist 里的服务器
+# ---------- 称号（PlayerTitle 插件的 MySQL 库） ----------
+# 用于 /hh 与 /yq 里的 %playertitle% 变量：直接读 title_player 表里 is_use=1 且未过期的称号

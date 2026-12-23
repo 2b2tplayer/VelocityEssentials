@@ -1,0 +1,84 @@
+# 客户端模组与设备指纹：HWID、模组检测强度、脱盒工具、同意记录
+# enabled: false 关闭该模块（HWID、模组检测、脱盒校验全部停用）
+enabled: true
+
+
+hwid:
+  # 总开关。关掉后不校验模组、不记录 HWID，下面所有拦截都不生效
+  enabled: true
+  # 没装模组的玩家怎么处理：
+  #   1 = 不检测，没装模组也能正常进服
+  #   2 = 宽限期后仍未上报 → 静默限到黑屋匹配池（不踢出，/go 不可用）
+  #   3 = 宽限期后仍未上报 → 直接踢出（提示见 kick-message）
+  # 白名单与豁免权限在 2 / 3 下均不受影响；基岩版始终跳过。
+  # ⚠ 默认 1：客户端模组还没分发给玩家前不要改成 3，否则所有人都进不来。
+  mod-check-mode: 1
+  # 模组专用验证通道（velocityessentials:auth_req / auth_resp）：
+  # 登录后代理先下发一次性随机数，客户端必须用内置密钥回一个 HMAC 签名才算"真的装了模组"。
+  # 关掉后只要报文格式正确就会被采信 —— 自定义客户端/中间代理能随便伪造 HWID 冒充装模组，
+  # 所以强烈建议保持开启（升级客户端模组后才有这条通道，旧模组会被判为未验证）。
+  require-auth: true
+  # 等待客户端上报 HWID 的宽限秒数；超过还没收到就按"没装模组"处理
+  grace-seconds: 12
+  # 没装模组被踢时显示的提示（& 颜色代码；\n 表示换行）
+  kick-message: "&b澜屿&7»&c 请先安装澜屿客户端模组再进入服务器。\n&7下载地址请查看群公告。"
+  # 免检玩家名（不区分大小写）：不参与"没装模组"检查，也不会被 HWID 黑名单拦截
+  bypass-players: []
+  # 豁免权限节点；留空 = 不启用。持有该权限的玩家不参与模组检查与 HWID 拦截
+  bypass-permission: "admin.velocityessentials.hwid"
+  # 基岩版玩家（名字以 floodgate.username-prefix 开头）没有 Fabric 模组，默认跳过检查
+  skip-bedrock: true
+  # 脱盒工具（单文件 exe 本地代理，绕过"必须装模组"的限制）：
+  #   exe 把握手包里的 server address 改写成 "原地址 + \0LYBYPASS\0 + token"，
+  #   这里按 token 识别连接，登录完成后再校验使用权限。
+  #   token 必须与 exe 内置的一致；permission 留空 = 不校验（不建议）。
+  #   免检规则：
+  #     mod-check-mode: 2 → 持有 permission 的玩家视为已装模组，正常匹配（不需要脱盒）
+  #     mod-check-mode: 3 且 enabled: true  → 必须走脱盒；有权限但直连的按未装模组踢出
+  #     mod-check-mode: 3 且 enabled: false → 持有 permission 可直接进服，无需脱盒和模组
+  bypass-tool:
+    enabled: true
+    # 开启后禁止任何人使用脱盒进入（包括有权限的人）；关闭则有权限的人可以进
+    deny-all: false
+    token: "lybx-3f9a7c21d84e6b05"
+    permission: "admin.velocityessentials.bypass"
+    kick-message: "&b澜屿&7»&c 不要使用脱盒"
+  # 【限制链路】HWID 被标记（黑名单 / 拒绝收集设备信息）的玩家不会被拒绝进入服务器，也不会被踢：
+  #   ① /pp 匹配只会进入对应玩法的「黑屋池」；
+  #   ② /go 等主动跨服入口直接提示无法使用；
+  #   ③ 下面 blocked-commands 里的命令禁止执行；
+  #   ④ 邀请 / 队伍集合等把玩家拉去正式服的入口同样被拦。
+  #   想调整"去哪"请改玩法配置里的 java-black-servers / bedrock-black-servers。
+  # HWID 被封禁的玩家禁止执行的命令（不带斜杠，小写）
+  blocked-commands:
+    - bd
+    - bind
+    - unbd
+    - bdinfo
+  # 举报联动：只有当被举报人的 HWID「已经在黑名单里」时，才下发封禁
+  #   实际指令：/tempban <玩家> <ban-on-report-duration> <ban-on-report-reason>
+  # 普通玩家被举报不会自动封禁 —— 举报只广播给管理员，封不封由管理员判断，避免误伤
+  ban-on-report: true
+  ban-on-report-duration: "30d"
+  ban-on-report-reason: "不安全的账户"
+  # 进入正式子服时给装了模组的玩家弹一个「设备信息收集确认」窗口：
+  #   只能点同意 / 取消；点取消按 HWID 黑名单处理（绑定等命令禁用），下次进大厅会再弹
+  #   弹窗的标题与正文在插件目录下的 consent.yml 里改（支持 & 颜色代码与换行）
+  consent-prompt: true
+  # 与 LiteBans 同步封禁状态的间隔（秒）：
+  #   LiteBans 里有生效封禁 → 该玩家的 HWID 进黑名单；封禁解除/过期 → 自动移除
+  #   填 0 = 关闭同步（只在 ban-on-report / 手动封禁时记录）
+  sync-seconds: 60
+  # HWID 落库：直接复用上面 report.mysql 的库和表前缀，只新增 pp_hwid / pp_hwid_ban 两张表，
+  # 不需要单独配置数据库。report.mysql.host 为空时 HWID 只在内存里记（代理重启即丢）
+  # 跑马灯：把全服喊话 / 邀请 / 公告同时推给装了模组的玩家（屏幕横条从右到左滚动）
+  marquee:
+    enabled: true
+    # 一条消息从右滚到左的总时长（毫秒），越小滚得越快
+    duration-ms: 8000
+    # 颜色（十进制 ARGB，alpha 会被客户端补成不透明）
+    shout-color: 16777045     # 0xFFFF55 黄色
+    invite-color: 5636095     # 0x55FFFF 青色
+    announce-color: 16733525  # 0xFF5555 红色
+# ---------- 语言文件 ----------
+

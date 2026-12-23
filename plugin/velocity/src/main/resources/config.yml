@@ -1,0 +1,104 @@
+# ============================================================
+# VelocityEssentials 核心配置
+#
+# 其余配置按模块拆分在同目录：servers / match / moderation / social /
+# motd / hwid / datastore / party，每个模块文件顶部都有 enabled 总开关。
+# ============================================================
+
+
+server-guard:
+  # 是否开启 ServerPreConnectEvent 兜底拦截（拦截一切未授权的跨服行为）
+  # 若你的网络有其他插件需要让普通玩家跨服（例如"返回大厅"），可改为 false，
+  # 此时仅拦截 /server 命令本身。
+  block-preconnect: true
+# ---------- 命令补全（Tab 键） ----------
+# 默认行为：所有玩家都能看到全部命令的 Tab 补全（/pp、/go、/bd、/server ...）。
+# 开启此功能后，没有 admin.command.tabcomplete 权限节点的玩家会被清空所有
+# 命令补全，只保留白名单里的常用命令。
+#
+# 管理员（拥有 admin.command.tabcomplete 权限）：看到全部命令补全
+# 普通玩家：只看到 whitelist 里的命令补全
+#
+# 注释掉整个 command-tabcomplete 节可禁用此功能，恢复默认行为（全部补全可见）。
+
+server-brand:
+  # 是否接管 F3 里显示的服务器品牌（minecraft:brand）
+  # 注意：如果同时装了 VelocityUtils 等自带 brand 功能的插件，请把它的 brand.enabled 关掉，
+  #       否则两边都会往客户端发品牌，最终显示哪一个取决于谁后发
+  enabled: true
+  # 品牌文本，支持 & 颜色代码（F3 里按 legacy 格式解析）
+  # 留空则不接管，沿用子服自己的品牌（Paper / Spigot）
+  text: "&b&l澜屿群组服务器！3.0"
+# ---------- Floodgate（基岩版）匹配池 ----------
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# ============================================================
+# 资源包托管与下发（/ve pack）
+# ============================================================
+pack-host:
+  enabled: false
+  # 本机监听地址和端口；公网访问需放行防火墙或配置端口映射。
+  bind: 0.0.0.0
+  port: 8765
+  # 玩家下载地址前缀，如 http://公网IP:8765 或 https://packs.example.com。
+  # 留空自动选本机局域网地址，公网服务器请填写。
+  public-url: ""
+  # ZIP 目录，可填相对插件目录的路径或绝对路径。
+  packs-directory: packs
+  # 下载保护，默认值适合大多数服务器，整段可省略。
+  security:
+    max-downloads: 64
+    max-downloads-per-ip: 12
+    requests-per-minute-per-ip: 120
+    max-download-seconds: 60
+    bandwidth-mib: 0
+    per-download-mib: 0
+    trusted-proxies: []
+
+resource-packs:
+  enabled: false
+  settings:
+    delay: 3
+    timeout: 60
+    required: false
+    prompt: "<#CCFFFF>请加载服务器资源包。"
+  # 单文件直接写 包名: "@文件.zip"；按条件选择时写成列表，取首个满足条件的项。
+  # 可用选项：url、hash、required、prompt、versions、permission；最后写 - none 表示不下发。
+  packs:
+    base: "@base.zip"
+  # 子服分配。未列出的子服使用 default；子服名可用 * 通配。
+  servers:
+    default: keep
+
+# ============================================================
+# 子服客户端版本限制（/ve server）
+# ============================================================
+server-versions:
+  enabled: false
+  # 键名为 velocity.toml 中的子服名，未列出的子服不限制。
+  #   min / max  包含边界，省略时跟随代理支持的范围。
+  #   allow      填写后须在列表内。
+  #   deny       优先排除。
+  servers:
+    survival:
+      min: "1.15"
+    rpg:
+      min: "1.15"
+      deny: ["1.19.1", "1.19.2"]
+    minigame:
+      allow: ["1.20.1", "1.21.1"]
+
+lang: "zh_CN"

@@ -1,0 +1,89 @@
+# 匹配与代理行为：匹配参数、子服人数采集、Floodgate 匹配池、命令补全过滤
+# enabled: false 关闭该模块（/pp、/go 及跨服匹配失效）
+enabled: true
+
+
+
+match:
+  # 显示"正在匹配中"标题后，延迟多久再真正传送（毫秒），留一点时间让玩家看清标题
+  match-delay-ms: 800
+  # 标题动画时长（毫秒）
+  title-fade-in: 200
+  title-stay: 1500
+  title-fade-out: 400
+# ---------- 跨服限制 ----------
+
+command-tabcomplete:
+  # 白名单命令名（小写，不带斜杠）。这些命令无论权限如何都显示补全。
+  # 建议放玩家日常会用到的入口命令。
+  whitelist:
+    - pp
+    - match
+    - go
+    - hub
+    - lobby
+    - help
+    - party
+    - zd
+    - report
+    - r
+    - jb
+    - bd
+    - bdinfo
+    - bind
+    - unbd
+    - unbindqq
+  # 免拦截服务器白名单（Velocity 配置中的服务器名，大小写不敏感）。
+  # 玩家连接在这些子服上时，跳过补全过滤 → 显示全部命令补全。
+  # 典型用途：OP 工作台、管理服 / 调试服。不需要留空即可。
+  server-whitelist:
+    - lobby-main
+    - dev
+# ---------- /hub 大厅编号 ----------
+# /hub [大厅号] 回大厅。有编号参数跳指定大厅；无参数自动挑一个"在线且人数最少"的大厅。
+# 被踢出普通子服时也会自动回 hub（走"无参数"逻辑）。
+
+floodgate:
+  # 默认策略：true = 基岩版与 Java 版分开匹配（默认）；false = 共用一个匹配池
+  # 玩家可用 /pp settings k on|off 单独修改自己的设置（仅对本人生效），
+  # 个人设置保存在数据库（datastore.yml 的 report.mysql，表 ve_player_settings），优先于这里的默认值。
+  separate-pools: true
+  # 基岩版玩家名识别前缀（Floodgate 默认前缀为点）。
+  # 仅作辅助识别；留空则只按 UUID 判定。
+  username-prefix: "."
+# ---------- 在线人数采集 ----------
+# 代理会定时异步 ping 每个子服，拿到真实的在线人数与人数上限：
+#   - 匹配选服时优先用这份数据（ping 不到才回退到代理内存计数）
+#   - 同时推送给大厅，供 PlaceholderAPI 变量 %subserver_online:<服务器名>% 使用
+#
+# 注意：无论下面 online-source 选哪个，"在线/离线状态"始终由 ping 结果决定
+#       （代理内存只能知道有没有人连着，无法判断服务端本身是否存活）。
+
+stats:
+  # 刷新间隔（秒）
+  refresh-seconds: 5
+  # 单次 ping 超时（毫秒），超时则回退到代理内存计数
+  ping-timeout-ms: 2000
+  # ==================== 【实验性】在线人数数据源 ====================
+  # ping   —— 默认。在线人数取子服 ping 上报值，每 refresh-seconds 秒采样一次。
+  # proxy  —— 实验性。在线人数取代理内存实时计数（玩家跨服那一刻就更新，
+  #           无采样延迟、代理端冷启动也不为空），并在玩家跨服/离线时立即广播给大厅。
+  #
+  # 两者差异：
+  #   - proxy 的人数更新更即时，大厅记分板跟着玩家切服实时跳动，不依赖子服 enable-status
+  #   - ping  的人数最多滞后 refresh-seconds 秒，但口径是"子服实际人数"
+  #
+  # ⚠️ proxy 模式的已知风险（因此标记为实验性）：
+  #   1) 多代理架构下，代理内存只统计"经由本代理"的玩家，读数会偏低；
+  #      只有单代理时两个数据源才一致 —— 多代理请保持 ping。
+  #   2) 子服崩溃但 TCP 尚未超时的那段窗口内，代理内存仍会把它算作有玩家。
+  #   3) 人数上限（max）与在线/离线状态仍取自 ping，proxy 模式并不会绕过 ping。
+  # 出问题时可随时改回 ping（/ve reload 即时生效，无需重启）。
+  online-source: ping
+  # proxy 模式下，跨服广播的最小间隔（毫秒），防止高峰切服时高频推送
+  proxy-broadcast-throttle-ms: 500
+  # %subserver_state:<服务器 / go别名 / 玩法名>% 的拥挤阈值（百分比）。
+  # 在线人数达到上限的该比例 → ⚠拥挤（黄色）；达到上限本身 → ✖满员（浅红）。
+  # 设为 0 关闭"拥挤"档（只剩正常 / 满员 / 离线）。改完 /ve reload 生效。
+  crowded-percent: 85
+# ---------- MOTD（服务器列表显示，替代 MiniMOTD） ----------

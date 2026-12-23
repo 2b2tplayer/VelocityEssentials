@@ -1,0 +1,11 @@
+{
+  "id": "velocityessentials",
+  "name": "VelocityEssentials",
+  "version": "1.0.0",
+  "description": "玩法匹配插件 - /pp 匹配并优先分配到人数较多的服务器",
+  "authors": ["bladehonor"],
+  "main": "com.bladehonor.ve.VelocityEssentials",
+  "permissions": [
+    "admin.velocityessentials.server"
+  ]
+}
