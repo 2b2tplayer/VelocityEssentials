@@ -6,6 +6,7 @@
   "description": "VelocityEssentials客户端模组：全服消息跑马灯 + 本机硬件指纹上报（供代理端封禁联动使用）。",
   "authors": ["VelocityEssentials"],
   "license": "CC0-1.0",
+  "icon": "assets/velocityessentials/icon.png",
   "environment": "client",
   "mixins": ["velocityessentials.mixins.json"],
   "entrypoints": {
@@ -14,8 +15,8 @@
   },
   "depends": {
     "fabricloader": ">=0.20.1",
-    "minecraft": "~1.21.11",
+    "minecraft": "~26.3",
     "fabric-api": "*",
-    "java": ">=21"
+    "java": ">=25"
   }
 }

@@ -51,17 +51,18 @@ public class LanyuFabricClient implements ClientModInitializer {
         ScreenEvents.BEFORE_INIT.register((client, screen, scaledWidth, scaledHeight) ->
                 ClientRuntime.onScreenOpening(client, screen));
 
+        // 26.4 的 Fabric API 起 HUD 元素只接收 GuiGraphicsExtractor，DeltaTracker 从客户端现取
         HudElementRegistry.attachElementBefore(
                 VanillaHudElements.CHAT,
                 LanyuMod.id("marquee"),
-                (graphics, delta) -> MarqueeHud.render(graphics, delta));
+                graphics -> MarqueeHud.render(graphics, Minecraft.getInstance().getDeltaTracker()));
         HudElementRegistry.attachElementBefore(
                 VanillaHudElements.CHAT,
                 LanyuMod.id("pvp"),
-                (graphics, delta) -> PvpHud.render(graphics, delta));
+                graphics -> PvpHud.render(graphics, Minecraft.getInstance().getDeltaTracker()));
 
         // 计分板：固定隐藏分数数字，背景是否透明由设置在层内判断
         HudElementRegistry.replaceElement(VanillaHudElements.SCOREBOARD,
-                original -> (graphics, delta) -> ScoreboardLayer.render(graphics, delta));
+                original -> graphics -> ScoreboardLayer.render(graphics, Minecraft.getInstance().getDeltaTracker()));
     }
 }

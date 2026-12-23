@@ -250,7 +250,7 @@ public final class ScanConfig {
         return result;
     }
 
-    /** 白名单外模组 + 随机名模组（每次换名的混淆模组）都会命中 */
+    /** 白名单外模组 + 随机名模组（每次换名的可疑模组）都会命中 */
     private void checkModWhitelist(List<String> hits, String mods) {
         if (mods == null || mods.isBlank() || modWhitelist.isEmpty()) {
             return;
@@ -263,7 +263,7 @@ public final class ScanConfig {
             int at = text.lastIndexOf('@');
             String id = (at > 0 ? text.substring(0, at) : text).toLowerCase(Locale.ROOT);
             if (randomLike(id)) {
-                hits.add("混淆模组:" + id);
+                hits.add("随机名模组:" + id);
             } else if (!modWhitelist.contains(id)) {
                 hits.add("白名单外模组:" + id);
             }

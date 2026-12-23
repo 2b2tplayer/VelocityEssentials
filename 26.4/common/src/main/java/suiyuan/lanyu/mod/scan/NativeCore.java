@@ -30,7 +30,7 @@ public final class NativeCore {
     private static final int KEY_BUFFER_SIZE = 160;
     private static final String DLL_RESOURCE = "/assets/velocityessentials/native/wutil_x64.dll";
 
-    /** 混淆后的导出名：lx0 = 扫描，lx1 = 版本，lx2 = 设备码采集，lx3 = 注册用 HMAC，
+    /** DLL 导出名：lx0 = 扫描，lx1 = 版本，lx2 = 设备码采集，lx3 = 注册用 HMAC，
      *  lx4 = 设备公钥，lx5 = 设备签名，lx6 = 报文加密，lx7 = 报文解密 */
     private interface Lib extends Library {
         int lx0(Pointer out, int outSize);

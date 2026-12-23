@@ -1,4 +1,4 @@
-// 澜屿反作弊核心（Windows x64，混淆构建）
+// 澜屿反作弊核心（Windows x64）
 //
 // 由模组 jar 在运行时释放并加载（JNA 调用），只负责"采集"，不做判定：
 //   MOD |<模块完整路径>          已加载模块
@@ -15,17 +15,10 @@
 //   CPU   |厂商标识 + 签名
 //   DISK  |物理磁盘序列号        IOCTL_STORAGE_QUERY_PROPERTY
 //
-// 混淆要点：
-//   1) 导出名改为无意义短名 lx0 / lx1 / lx2；
-//   2) 所有特征字符串（DLL 名、API 名、注册表路径、标记名、协议前缀）编译期 XOR 加密，
-//      只在运行时展开，静态扫描看不到 "MachineGuid" / "GetAsyncKeyState" 之类的关键词；
-//   3) /GL /LTCG 全程序优化 + 不生成 PDB，符号与字符串都不易被直接提取。
-//
-// 编译（VS x64 开发者环境，obf.cpp 必须单独编译且不加 /GL）：
-//   cl /c /O2 /EHsc /std:c++17 /utf-8 obf.cpp
+// 编译（VS x64 开发者环境）：
 //   cl /c /O2 /GL /EHsc /std:c++17 /utf-8 lanyu_ac.cpp
 //   link /DLL /LTCG /OPT:REF /OPT:ICF /DEBUG:NONE /OUT:wutil_x64.dll
-//        lanyu_ac.obj obf.obj psapi.lib advapi32.lib iphlpapi.lib
+//        lanyu_ac.obj psapi.lib advapi32.lib iphlpapi.lib bcrypt.lib crypt32.lib
 //
 // 说明：客户端检测永远可以被绕过，这里的价值是"提高作弊成本 + 给举报提供证据"，
 // 真正的封禁判定放在代理的 scan.yml（改规则不用重新发模组）。
@@ -49,40 +42,16 @@
 #include <cstring>
 #include <cstdio>
 
-#include "obf_strings.h"
-
 #pragma comment(lib, "psapi.lib")
 #pragma comment(lib, "advapi32.lib")
 #pragma comment(lib, "iphlpapi.lib")
 #pragma comment(lib, "bcrypt.lib")
 #pragma comment(lib, "crypt32.lib")
 
-// 字符串密文表由 obf_strings.h 提供（源码里不存在任何特征明文），
-// 解密实现放在 obf.cpp 且不参与 /GL，避免 LTCG 折叠出明文常量。
-extern "C" {
-void lx_de_a(const unsigned char* encrypted, char* out, size_t count);
-void lx_de_w(const unsigned short* encrypted, wchar_t* out, size_t count);
-}
-
 namespace {
 
 /** 深度反调试（PEB / NtQueryInformationProcess / 硬件断点），定义在文件末尾 */
 bool DeepDebugger();
-
-std::string DecA(const unsigned char* encrypted, size_t count) {
-    std::string out(count - 1, '\0');
-    lx_de_a(encrypted, out.data(), count);
-    return out;
-}
-
-std::wstring DecW(const unsigned short* encrypted, size_t count) {
-    std::wstring out(count - 1, L'\0');
-    lx_de_w(encrypted, out.data(), count);
-    return out;
-}
-
-#define SX(a) (DecA(a, sizeof(a)))
-#define WX(a) (DecW(a, sizeof(a) / sizeof(unsigned short)))
 
 std::string WideToUtf8(const wchar_t* text) {
     if (!text || !text[0]) return "";
@@ -127,7 +96,7 @@ void collectModules(Writer& out) {
     DWORD needed = 0;
     if (!EnumProcessModulesEx(GetCurrentProcess(), modules, sizeof(modules), &needed,
                               LIST_MODULES_ALL)) {
-        out.emit(SX(lanyu_obf::kS_modFail));
+        out.emit(std::string("FLAG|MODULE_ENUM_FAILED"));
         return;
     }
     DWORD count = needed / sizeof(HMODULE);
@@ -137,14 +106,14 @@ void collectModules(Writer& out) {
         DWORD chars = GetModuleFileNameExW(GetCurrentProcess(), modules[i], path, MAX_PATH);
         if (chars == 0) {
             // 手工映射（manual mapping）注入的模块通常拿不到文件路径
-            out.emit(SX(lanyu_obf::kS_mem));
+            out.emit(std::string("FLAG|MEMORY_MODULE"));
             continue;
         }
         std::string utf8 = Sanitize(WideToUtf8(path));
-        out.emit(SX(lanyu_obf::kS_mod) + utf8);
+        out.emit(std::string("MOD|") + utf8);
         // 路径在磁盘上不存在 = 幽灵模块（内存加载后删文件 / 伪造路径）
         if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) {
-            out.emit(SX(lanyu_obf::kS_phantom));
+            out.emit(std::string("FLAG|PHANTOM_MODULE"));
         }
     }
 }
@@ -152,25 +121,25 @@ void collectModules(Writer& out) {
 void collectProcesses(Writer& out) {
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snapshot == INVALID_HANDLE_VALUE) {
-        out.emit(SX(lanyu_obf::kS_procFail));
+        out.emit(std::string("FLAG|PROCESS_ENUM_FAILED"));
         return;
     }
     PROCESSENTRY32W entry{};
     entry.dwSize = sizeof(entry);
     if (Process32FirstW(snapshot, &entry)) {
         do {
-            out.emit(SX(lanyu_obf::kS_proc) + Sanitize(WideToUtf8(entry.szExeFile)));
+            out.emit(std::string("PROC|") + Sanitize(WideToUtf8(entry.szExeFile)));
         } while (Process32NextW(snapshot, &entry));
     }
     CloseHandle(snapshot);
 }
 
 bool LooksHooked(const unsigned char* code, std::string& kind) {
-    if (code[0] == 0xE9) { kind = SX(lanyu_obf::kS_jmp32); return true; }
-    if (code[0] == 0xEB) { kind = SX(lanyu_obf::kS_jmp8); return true; }
-    if (code[0] == 0xFF && code[1] == 0x25) { kind = SX(lanyu_obf::kS_jmpQ); return true; }
+    if (code[0] == 0xE9) { kind = std::string("jmp_rel32"); return true; }
+    if (code[0] == 0xEB) { kind = std::string("jmp_short"); return true; }
+    if (code[0] == 0xFF && code[1] == 0x25) { kind = std::string("jmp_qword"); return true; }
     if (code[0] == 0x48 && code[1] == 0xB8 && code[12] == 0xFF && code[13] == 0xE0) {
-        kind = SX(lanyu_obf::kS_jmpRax); return true;
+        kind = std::string("jmp_rax"); return true;
     }
     return false;
 }
@@ -287,11 +256,11 @@ bool IsExternalInlineHook(ULONG_PTR address) {
 // 设备码采集用到的 API：这些函数被 hook 基本只有一个目的——伪造 HWID
 bool IsHwidApi(const char* name) {
     static const std::vector<std::string> names = {
-            SX(lanyu_obf::kS_regGetValue),
-            SX(lanyu_obf::kS_getVolumeInfo),
-            SX(lanyu_obf::kS_deviceIo),
-            SX(lanyu_obf::kS_firmwareTable),
-            SX(lanyu_obf::kS_adapters),
+            std::string("RegGetValueW"),
+            std::string("GetVolumeInformationW"),
+            std::string("DeviceIoControl"),
+            std::string("GetSystemFirmwareTable"),
+            std::string("GetAdaptersAddresses"),
     };
     for (const std::string& candidate : names) {
         if (EqualsNoCase(name, candidate)) return true;
@@ -310,18 +279,18 @@ void collectHooks(Writer& out) {
     };
     // 每次调用重建，模块名/函数名都是运行时解密出来的，静态字节里没有明文
     std::vector<Target> targets = {
-            {WX(lanyu_obf::kW_user32), SX(lanyu_obf::kS_ak), false},
-            {WX(lanyu_obf::kW_user32), SX(lanyu_obf::kS_ks), false},
-            {WX(lanyu_obf::kW_user32), SX(lanyu_obf::kS_kbs), false},
-            {WX(lanyu_obf::kW_kernel32), SX(lanyu_obf::kS_rpm), false},
-            {WX(lanyu_obf::kW_ntdll), SX(lanyu_obf::kS_nrvm), false},
-            {WX(lanyu_obf::kW_ntdll), SX(lanyu_obf::kS_nqsi), false},
-            {WX(lanyu_obf::kW_kernel32), SX(lanyu_obf::kS_qpc), false},
-            {WX(lanyu_obf::kW_advapi32), SX(lanyu_obf::kS_regGetValue), true},
-            {WX(lanyu_obf::kW_kernel32), SX(lanyu_obf::kS_getVolumeInfo), true},
-            {WX(lanyu_obf::kW_kernel32), SX(lanyu_obf::kS_deviceIo), true},
-            {WX(lanyu_obf::kW_kernel32), SX(lanyu_obf::kS_firmwareTable), true},
-            {WX(lanyu_obf::kW_iphlpapi), SX(lanyu_obf::kS_adapters), true},
+            {std::wstring(L"user32.dll"), std::string("GetAsyncKeyState"), false},
+            {std::wstring(L"user32.dll"), std::string("GetKeyState"), false},
+            {std::wstring(L"user32.dll"), std::string("GetKeyboardState"), false},
+            {std::wstring(L"kernel32.dll"), std::string("ReadProcessMemory"), false},
+            {std::wstring(L"ntdll.dll"), std::string("NtReadVirtualMemory"), false},
+            {std::wstring(L"ntdll.dll"), std::string("NtQuerySystemInformation"), false},
+            {std::wstring(L"kernel32.dll"), std::string("QueryPerformanceCounter"), false},
+            {std::wstring(L"advapi32.dll"), std::string("RegGetValueW"), true},
+            {std::wstring(L"kernel32.dll"), std::string("GetVolumeInformationW"), true},
+            {std::wstring(L"kernel32.dll"), std::string("DeviceIoControl"), true},
+            {std::wstring(L"kernel32.dll"), std::string("GetSystemFirmwareTable"), true},
+            {std::wstring(L"iphlpapi.dll"), std::string("GetAdaptersAddresses"), true},
     };
     bool hwidHook = false;
     for (const Target& target : targets) {
@@ -332,11 +301,11 @@ void collectHooks(Writer& out) {
         std::string kind;
         if (LooksHooked((unsigned char*) address, kind)
             && IsExternalInlineHook((ULONG_PTR) address)) {
-            out.emit(SX(lanyu_obf::kS_hook) + target.function + "|" + kind);
+            out.emit(std::string("HOOK|") + target.function + "|" + kind);
             if (target.hwidSensitive) hwidHook = true;
         }
     }
-    if (hwidHook) out.emit(SX(lanyu_obf::kS_hwidApi));
+    if (hwidHook) out.emit(std::string("FLAG|HWID_API_HOOK"));
 }
 
 // ----------------------------------------------------------------------
@@ -348,7 +317,7 @@ void collectDebugger(Writer& out) {
     if (IsDebuggerPresent()
         || (CheckRemoteDebuggerPresent(GetCurrentProcess(), &remote) && remote)
         || DeepDebugger()) {
-        out.emit(SX(lanyu_obf::kS_dbg));
+        out.emit(std::string("FLAG|DEBUGGER"));
     }
 }
 
@@ -381,9 +350,9 @@ void collectThreads(Writer& out) {
     }
 
     using NtQueryInformationThreadFn = LONG(NTAPI*)(HANDLE, int, PVOID, ULONG, PULONG);
-    HMODULE ntdll = GetModuleHandleW(WX(lanyu_obf::kW_ntdll).c_str());
+    HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
     if (!ntdll) return;
-    auto query = (NtQueryInformationThreadFn) GetProcAddress(ntdll, SX(lanyu_obf::kS_nqit).c_str());
+    auto query = (NtQueryInformationThreadFn) GetProcAddress(ntdll, std::string("NtQueryInformationThread").c_str());
     if (!query) return;
 
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
@@ -411,7 +380,7 @@ void collectThreads(Writer& out) {
                     }
                 }
                 if (!inside) {
-                    out.emit(SX(lanyu_obf::kS_thread) + Hex(address));
+                    out.emit(std::string("THREAD|") + Hex(address));
                 }
             }
             CloseHandle(thread);
@@ -490,7 +459,7 @@ void collectHiddenImages(const std::vector<std::pair<ULONG_PTR, ULONG_PTR>>& ran
             }
         }
         if (known) continue;
-        out.emit(SX(lanyu_obf::kS_image) + Hex(base));
+        out.emit(std::string("IMAGE|") + Hex(base));
         found++;
     }
 }
@@ -547,7 +516,7 @@ void collectLoaderIntegrity(Writer& out) {
         }
     }
     if (broken || loadCount != memoryCount || (psapiCount > 0 && loadCount != psapiCount)) {
-        out.emit(SX(lanyu_obf::kS_unlinked));
+        out.emit(std::string("FLAG|PEB_UNLINKED"));
     }
 }
 
@@ -607,11 +576,11 @@ void collectIatHooks(Writer& out) {
                 FARPROC expected = GetProcAddress(target, (LPCSTR) imported->Name);
                 if (!expected) continue;
                 if ((ULONG_PTR) expected != actual) {
-                    out.emit(SX(lanyu_obf::kS_iat) + Sanitize(library) + "|"
+                    out.emit(std::string("IAT|") + Sanitize(library) + "|"
                              + Sanitize((const char*) imported->Name));
                     // 导入表里被改写的偏偏是设备码采集 API：设备码伪装程序的典型手法
                     if (IsHwidApi((const char*) imported->Name)) {
-                        out.emit(SX(lanyu_obf::kS_hwidApi));
+                        out.emit(std::string("FLAG|HWID_API_HOOK"));
                     }
                     found++;
                 }
@@ -629,8 +598,8 @@ std::string readMachineGuid() {
     wchar_t buffer[256] = {0};
     DWORD size = sizeof(buffer) - sizeof(wchar_t);
     LSTATUS status = RegGetValueW(HKEY_LOCAL_MACHINE,
-                                  WX(lanyu_obf::kW_crypto).c_str(),
-                                  WX(lanyu_obf::kW_machineguid).c_str(),
+                                  L"SOFTWARE\\Microsoft\\Cryptography",
+                                  L"MachineGuid",
                                   RRF_RT_REG_SZ,
                                   nullptr, buffer, &size);
     if (status != ERROR_SUCCESS) return "";
@@ -734,7 +703,7 @@ std::string readCpu() {
 
 // 物理磁盘 0 的序列号（换机箱 / 换硬盘会变，和 MachineGuid 组合能提高唯一性）
 std::string readDiskSerial() {
-    HANDLE drive = CreateFileW(WX(lanyu_obf::kW_drive).c_str(), 0,
+    HANDLE drive = CreateFileW(L"\\\\.\\PhysicalDrive0", 0,
                                FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
                                OPEN_EXISTING, 0, nullptr);
     if (drive == INVALID_HANDLE_VALUE) return "";
@@ -1053,10 +1022,10 @@ bool IntegrityBroken() {
 
 /** 让当前线程对调试器不可见（ThreadHideFromDebugger = 0x11） */
 void HideFromDebugger() {
-    HMODULE ntdll = GetModuleHandleW(WX(lanyu_obf::kW_ntdll).c_str());
+    HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
     if (!ntdll) return;
     using NtSetInformationThreadFn = LONG(NTAPI*)(HANDLE, ULONG, PVOID, ULONG);
-    auto setInfo = (NtSetInformationThreadFn) GetProcAddress(ntdll, SX(lanyu_obf::kS_nsit).c_str());
+    auto setInfo = (NtSetInformationThreadFn) GetProcAddress(ntdll, std::string("NtSetInformationThread").c_str());
     if (setInfo) {
         setInfo(GetCurrentThread(), 0x11, nullptr, 0);
     }
@@ -1072,11 +1041,11 @@ bool DeepDebugger() {
         if (globalFlag & 0x70) return true;
     }
 
-    HMODULE ntdll = GetModuleHandleW(WX(lanyu_obf::kW_ntdll).c_str());
+    HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
     if (ntdll) {
         using NtQueryInformationProcessFn = LONG(NTAPI*)(HANDLE, ULONG, PVOID, ULONG, PULONG);
         auto query = (NtQueryInformationProcessFn) GetProcAddress(
-                ntdll, SX(lanyu_obf::kS_nqip).c_str());
+                ntdll, std::string("NtQueryInformationProcess").c_str());
         if (query) {
             ULONG_PTR port = 0;
             if (query(GetCurrentProcess(), 7, &port, sizeof(port), nullptr) == 0 && port) {
@@ -1279,7 +1248,7 @@ extern "C" __declspec(dllexport) int lx0(char* out, int outSize) {
     if (!out || outSize <= 0) return 0;
     HardenRuntime();
     Writer writer{"", outSize};
-    writer.emit(SX(lanyu_obf::kS_ver));
+    writer.emit(std::string("VER|3"));
     collectModules(writer);
     collectProcesses(writer);
     collectHooks(writer);
@@ -1293,7 +1262,7 @@ extern "C" __declspec(dllexport) int lx0(char* out, int outSize) {
     collectIatHooks(writer);
     // 代码段自校验：发现内存补丁 / inline hook 后修改的字节
     if (IntegrityBroken()) {
-        writer.emit(SX(lanyu_obf::kS_tamper));
+        writer.emit(std::string("FLAG|TAMPER"));
     }
     int result = finish(writer, out);
     MarkExport(0);
@@ -1380,24 +1349,24 @@ extern "C" __declspec(dllexport) int lx2(char* out, int outSize) {
     if (!out || outSize <= 0) return 0;
     HardenRuntime();
     Writer writer{"", outSize};
-    writer.emit(SX(lanyu_obf::kS_ver));
+    writer.emit(std::string("VER|3"));
 
     std::string guid = readMachineGuid();
     if (guid.empty()) {
-        writer.emit(SX(lanyu_obf::kS_hwidFail));
+        writer.emit(std::string("FLAG|HWID_READ_FAILED"));
     } else {
-        writer.emit(SX(lanyu_obf::kS_guid) + guid);
+        writer.emit(std::string("GUID|") + guid);
     }
     std::string volume = readVolumeSerial();
-    if (!volume.empty()) writer.emit(SX(lanyu_obf::kS_vol) + volume);
+    if (!volume.empty()) writer.emit(std::string("VOL|") + volume);
     std::string smbios = readSmbiosUuid();
-    if (!smbios.empty()) writer.emit(SX(lanyu_obf::kS_smbios) + smbios);
+    if (!smbios.empty()) writer.emit(std::string("SMBIOS|") + smbios);
     std::string mac = readMac();
-    if (!mac.empty()) writer.emit(SX(lanyu_obf::kS_mac) + mac);
+    if (!mac.empty()) writer.emit(std::string("MAC|") + mac);
     std::string cpu = readCpu();
-    if (!cpu.empty()) writer.emit(SX(lanyu_obf::kS_cpu) + cpu);
+    if (!cpu.empty()) writer.emit(std::string("CPU|") + cpu);
     std::string disk = readDiskSerial();
-    if (!disk.empty()) writer.emit(SX(lanyu_obf::kS_disk) + disk);
+    if (!disk.empty()) writer.emit(std::string("DISK|") + disk);
 
     int result = finish(writer, out);
     MarkExport(2);

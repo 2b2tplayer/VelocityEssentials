@@ -170,7 +170,7 @@ public final class InjectionScanner {
         }
     }
 
-    /** DLL 启发式判定：随机名（高度混淆）/ 未签名，结果写进 flags 供代理匹配 */
+    /** DLL 启发式判定：随机名（高度可疑）/ 未签名，结果写进 flags 供代理匹配 */
     private static void applyDllHeuristics(String dlls, List<String> flags) {
         if (dlls == null || dlls.isEmpty()) {
             return;

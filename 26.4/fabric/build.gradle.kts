@@ -63,6 +63,6 @@ tasks.named<Jar>("jar") {
     if (pureJavaBuild) {
         exclude("assets/velocityessentials/native/**")
     }
-    // 26.x 为非混淆版本，Loom 不再产出 remapJar，直接给 jar 设置分类名
+    // 26.x 原版直接使用官方名称，Loom 不再产出 remapJar，直接给 jar 设置分类名
     archiveClassifier.set(if (pureJavaBuild) "purejava" else "native")
 }

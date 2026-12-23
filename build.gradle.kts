@@ -1,5 +1,5 @@
 // ======================================================================
-// 总入口：一个 Gradle 驱动五个目标版本（公开版，产物不混淆）
+// 总入口：一个 Gradle 驱动五个目标版本（公开版）
 //
 //   gradlew dist12111   仅 1.21.11
 //   gradlew dist261     仅 26.1
@@ -11,7 +11,7 @@
 //
 // 每个版本内部的流水线：
 //   生成/复用 HMAC 密钥 → native 编译 → 复制 DLL → 模组编译 → 模组 jar 到 dist/ → 插件编译并放到根 plugin/
-// 公开版不做 jar / native 混淆。
+// 公开版产物原样打包。
 // ======================================================================
 
 val targets = mapOf(
@@ -27,7 +27,7 @@ val perVersion = targets.map { (buildName, label) ->
     val taskName = "dist" + label.replace(".", "")
     tasks.register(taskName) {
         group = "distribution"
-        description = "编译 $label 的四个模组产物到 dist/，并把插件放到根 plugin/（不混淆）"
+        description = "编译 $label 的四个模组产物到 dist/，并把插件放到根 plugin/"
         dependsOn(gradle.includedBuild(buildName).task(":distAll"))
     }
 }

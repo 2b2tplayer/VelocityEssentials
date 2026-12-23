@@ -8,25 +8,26 @@ modId = "velocityessentials"
 version = "${version}"
 displayName = "VelocityEssentials"
 description = "VelocityEssentials客户端模组：全服消息跑马灯 + 本机硬件指纹上报（供代理端封禁联动使用）。"
+logoFile = "assets/velocityessentials/icon.png"
 authors = "VelocityEssentials"
 
 [[dependencies.velocityessentials]]
 modId = "neoforge"
 type = "required"
-versionRange = "[21.11.42,)"
+versionRange = "[26.2.0.57,)"
 ordering = "NONE"
 side = "CLIENT"
 
 [[dependencies.velocityessentials]]
 modId = "minecraft"
 type = "required"
-versionRange = "[1.21.11]"
+versionRange = "[26.2]"
 ordering = "NONE"
 side = "CLIENT"
 
 # Java 版本要求走 features，不能写成 modId="java" 的依赖（那会被当成一个不存在的模组）
 [features.velocityessentials]
-javaVersion = "[21,)"
+javaVersion = "[25,)"
 
 [[mixins]]
 config = "velocityessentials.mixins.json"

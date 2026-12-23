@@ -1,7 +1,7 @@
 # VelocityEssentials 客户端模组（公开版）
 
 Fabric / NeoForge 双端，与服务端 `VelocityEssentials` 代理插件配套使用。
-公开版产物不做混淆：模组 jar 与 native DLL 均原样打包。
+公开版产物原样打包：模组 jar 与 native DLL 均直接输出。
 
 ## 支持的版本
 
@@ -11,7 +11,7 @@ Fabric / NeoForge 双端，与服务端 `VelocityEssentials` 代理插件配套�
 | `26.1` | 26.1.2 | 26.1.2.71 | 0.145.4+26.1.2 | 25 |
 | `26.2` | 26.2 | 26.2.0.57 | 0.161.0+26.2 | 25 |
 | `26.3` | 26.3 | 26.3.0.76 | 0.153.1+26.3 | 25 |
-| `26.4` | 26.4 | 26.4.1.5-beta | 0.161.1+26.4 | 25 |
+| `26.4` | 26.4 | 26.4.1.5-beta | 0.169.3+26.4.1 | 25 |
 
 加载器一律取可用的最低正式版本（26.4 的 NeoForge 目前只有 beta）。
 
@@ -24,7 +24,7 @@ VelocityEssentials-mods/
   build.gradle.kts     版本任务（dist12111 / dist261 ...）
   1.21.11/  26.1/  26.2/  26.3/  26.4/
       common/ fabric/ neoforge/   模组本体
-      native/                     反作弊核心源码（明文，不做混淆）
+      native/                     反作弊核心源码（native）
       dist/                       构建产物
   plugin/                         Velocity 主插件 + Paper 桥接插件（五个版本共用；成品 jar 放在此处）
   keys/auth.key                   HMAC 密钥（五个版本共用一份，首次编译自动生成，之后沿用）
@@ -51,12 +51,12 @@ VelocityEssentials-mods/
    才随机生成 32 字节并落盘，之后每次构建发现文件存在就直接沿用，不会覆盖；再据此生成
    `native/build/auth_key.h`、插件 `plugin/.../AuthKey.java` 与模组 `JavaAuthKey.java`
 2. 编译 native 反作弊核心 `wutil_x64.dll`（MSVC）
-3. 把刚编译出的 DLL 原样复制到 `common` 资源（公开版**不加密、不混淆**，运行时直接释放到游戏目录 `lanyu/dll/`）
+3. 把刚编译出的 DLL 原样复制到 `common` 资源（原样复制，运行时直接释放到游戏目录 `lanyu/dll/`）
 4. 编译 Fabric / NeoForge 模组（`native` 版 + `purejava` 版）
 5. 编译 Velocity 主插件与 Paper 桥接插件，成品 jar 放到根目录 `plugin/`
 6. 4 个模组 jar 复制到该版本的 `dist/`（插件不放进 dist/）
 
-公开版不做 jar 混淆，`dist/` 里的模组 jar 就是编译产物本身。
+`dist/` 里的模组 jar 就是编译产物本身。
 
 ## dist 产物（每个版本 4 个模组 jar）
 
@@ -111,7 +111,6 @@ VelocityEssentials-mods/
 ## 安全说明
 
 - 模组与代理之间用构建期生成的 HMAC 密钥 + 每设备 P-256 签名认证（密钥来源见上）
-- 公开版 native 不做混淆：`obf_strings.h` 直接存明文字符串，DLL 编译后原样打入模组资源，
-  不加密、不压缩
+- native 源码直接使用明文字符串，DLL 编译后原样打入模组资源，不加密、不压缩
 - DLL 只负责采集（模块、进程、hook、调试器、设备码），判定规则在服务端 `scan.yml`
 - DLL 运行时释放到游戏目录 `lanyu/dll/`，不写入系统目录

@@ -40,7 +40,7 @@ public class PartyManager {
 
     /** 组队码字符集：默认只用 0-9 数字，方便手机端和聊天栏手动输入 */
     private static final String CODE_DIGITS = "0123456789";
-    /** JoinCode.DigitsOnly=false 时追加的字母（去掉容易混淆的 l / o） */
+    /** JoinCode.DigitsOnly=false 时追加的字母（去掉容易看错的 l / o） */
     private static final String CODE_LETTERS = "abcdefghijkmnpqrstuvwxyz";
     /** 扫描间隔（秒）：队伍定时任务同时负责"队长离线解散"与"入队申请超时作废" */
     private static final long SCAN_INTERVAL_SECONDS = 5L;

@@ -1,7 +1,7 @@
 // ======================================================================
 // 一体化构建：密钥 → native → 模组 → 插件，模组输出到 dist/，插件输出到根 plugin/
 //
-// 公开版说明：产物不做混淆（jar 与 native DLL 均原样打包）。
+// 公开版说明：产物原样打包（jar 与 native DLL 直接输出）。
 //
 // 用法：在总目录执行
 //   gradlew dist12111 / dist261 / dist262 / dist263 / dist264
@@ -65,7 +65,7 @@ val buildNative by tasks.registering(Exec::class) {
     commandLine("cmd", "/c", "build_native.cmd")
 }
 
-/** 把刚编译好的 native DLL 原样复制到模组资源（公开版不做加密/混淆） */
+/** 把刚编译好的 native DLL 原样复制到模组资源 */
 val copyNative by tasks.registering(Copy::class) {
     group = "distribution"
     description = "复制 DLL 到 common 资源（公开版不加密）"
@@ -92,10 +92,10 @@ val buildModsPureJava by tasks.registering(GradleBuild::class) {
     mustRunAfter(":fabric:build", ":neoforge:build")
 }
 
-/** 收集四个模组 jar 到 dist/（公开版不混淆，直接复制构建产物） */
+/** 收集四个模组 jar 到 dist/（直接复制构建产物） */
 val collectMods by tasks.registering(Copy::class) {
     group = "distribution"
-    description = "复制未混淆的模组 jar 到 dist/"
+    description = "复制模组 jar 到 dist/"
     dependsOn(":fabric:build", ":neoforge:build", buildModsPureJava)
     into(distDir)
     from(layout.projectDirectory.dir("fabric/build/libs")) {
@@ -148,6 +148,6 @@ val collectPlugin by tasks.registering(Copy::class) {
 
 tasks.register("distAll") {
     group = "distribution"
-    description = "一键编译 native + 模组 + 插件（不混淆 jar），模组输出到 dist/，插件输出到根 plugin/"
+    description = "一键编译 native + 模组 + 插件，模组输出到 dist/，插件输出到根 plugin/"
     dependsOn(collectMods, collectPlugin)
 }

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="plugin/icon.png" alt="VelocityEssentials" width="128">
+</p>
+
 # VelocityEssentials
 
 一套跨服一体化方案，包含三个部分：
@@ -10,7 +14,7 @@
 
 版本：插件的 `1.0.0`，客户端模组 `1.2.0`　运行环境：Velocity 4.x / Paper 1.20+ / Minecraft 1.21.11 及 26.1–26.4 / Java 21+（26.x 需 Java 25）
 
-> 公开版产物不做混淆：模组 jar 与 native DLL 均原样打包。
+> 公开版产物原样打包：模组 jar 与 native DLL 均直接输出。
 
 ---
 
@@ -649,7 +653,7 @@ lines:
 可选命令：`dist12111` / `dist261` / `dist262` / `dist263` / `dist264` / `distAll` / `versions`。
 
 - 模组的 HMAC 密钥来自根目录 `keys/auth.key`（五个版本共用），首次构建自动生成，后续复用
-- native 包内含构建期编译的 `wutil_x64.dll`（原样打包，不加密、不混淆）；纯 Java 包不含 DLL
+- native 包内含构建期编译的 `wutil_x64.dll`（原样打包，不加密、不压缩）；纯 Java 包不含 DLL
 - DLL 只负责采集与签名（模块、进程、hook、调试器、设备码），判定规则在代理的 `scan.yml`
 - DLL 运行时释放到 `.minecraft/lanyu/dll/`，不会写入系统目录
 
@@ -705,8 +709,8 @@ cd d:\wwwroot\mc.bladehonor.icu\plugins\public-VelocityEssentials\VelocityEssent
 `distAll` 会依次驱动五个版本，每个版本执行：
 
 1. `genAuthKey`：读取或生成根目录 `keys/auth.key`（五版本共用），写入 `native/build/auth_key.h`、插件 `AuthKey.java`、模组 `JavaAuthKey.java`
-2. `buildNative`：编译 `native/lanyu_ac.cpp`、`obf.cpp` 为 `native/build/wutil_x64.dll`
-3. `copyNative`：把 DLL 原样复制到 `common/src/main/resources/assets/velocityessentials/native/`（不加密、不混淆）
+2. `buildNative`：编译 `native/lanyu_ac.cpp` 为 `native/build/wutil_x64.dll`
+3. `copyNative`：把 DLL 原样复制到 `common/src/main/resources/assets/velocityessentials/native/`（不加密、不压缩）
 4. `:fabric:build` / `:neoforge:build`：编译 native 版模组
 5. `buildModsPureJava`：编译纯 Java 版模组
 6. `buildPlugin`：在根目录 `plugin/` 用 Maven `clean package` 构建 `velocity`、`paper`

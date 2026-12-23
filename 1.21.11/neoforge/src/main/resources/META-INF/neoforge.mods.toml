@@ -8,6 +8,7 @@ modId = "velocityessentials"
 version = "${version}"
 displayName = "VelocityEssentials"
 description = "VelocityEssentials客户端模组：全服消息跑马灯 + 本机硬件指纹上报（供代理端封禁联动使用）。"
+logoFile = "assets/velocityessentials/icon.png"
 authors = "VelocityEssentials"
 
 [[dependencies.velocityessentials]]
