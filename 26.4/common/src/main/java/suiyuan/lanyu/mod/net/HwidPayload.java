@@ -22,10 +22,10 @@ public record HwidPayload(String hwid, String modVersion, String mods, String dl
                 buf.writeUtf(payload.dlls(), 8192);
                 buf.writeUtf(payload.processes(), 8192);
                 buf.writeUtf(payload.agents(), 2048);
-                buf.writeUtf(payload.flags(), 256);
+                buf.writeUtf(payload.flags(), 16384);
             },
             buf -> new HwidPayload(buf.readUtf(128), buf.readUtf(32), buf.readUtf(4096),
-                    buf.readUtf(8192), buf.readUtf(8192), buf.readUtf(2048), buf.readUtf(256)));
+                    buf.readUtf(8192), buf.readUtf(8192), buf.readUtf(2048), buf.readUtf(16384)));
 
     /** 兼容旧调用：只上报 HWID + 版本 */
     public HwidPayload(String hwid, String modVersion) {

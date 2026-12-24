@@ -20,10 +20,10 @@ public record ScanPayload(String mods, String dlls, String processes,
                 buf.writeUtf(payload.dlls(), 8192);
                 buf.writeUtf(payload.processes(), 8192);
                 buf.writeUtf(payload.agents(), 2048);
-                buf.writeUtf(payload.flags(), 256);
+                buf.writeUtf(payload.flags(), 16384);
             },
             buf -> new ScanPayload(buf.readUtf(4096), buf.readUtf(8192),
-                    buf.readUtf(8192), buf.readUtf(2048), buf.readUtf(256)));
+                    buf.readUtf(8192), buf.readUtf(2048), buf.readUtf(16384)));
 
     @Override
     public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {

@@ -17,7 +17,7 @@ import java.util.stream.Stream;
 public final class InjectionScanner {
 
     private static final int MAX_PROCESSES = 400;
-    private static final int MAX_FIELD_LENGTH = 7800;
+    private static final int MAX_FIELD_LENGTH = 16000;
     /**
      * 设备码伪装器特征（模块名 / 进程名 / javaagent 路径子串，不区分大小写）。
      *
@@ -51,6 +51,7 @@ public final class InjectionScanner {
             applyDllHeuristics(nativeReport.dlls(), flags);
             applySpooferHeuristics(nativeReport.dlls(), flags);
             applySpooferHeuristics(nativeReport.processes(), flags);
+            applyFingerprintHeuristics(flags);
             ScanReport report = new ScanReport(Platform.modList(), nativeReport.dlls(),
                     nativeReport.processes(), join(agents), join(flags));
             LanyuMod.LOGGER.debug("环境自检完成（native 核心，加载器 {}）：{}",
@@ -67,6 +68,7 @@ public final class InjectionScanner {
         applyDllHeuristics(new ArrayList<>(modules), flags);
         applySpooferHeuristics(dlls, flags);
         applySpooferHeuristics(processes, flags);
+        applyFingerprintHeuristics(flags);
         ScanReport report = new ScanReport(mods, dlls, processes, agents, join(flags));
         LanyuMod.LOGGER.debug("环境自检完成（纯 Java 回落，加载器 {}）：{}",
                 Platform.loaderName(), report.summary());
@@ -164,6 +166,12 @@ public final class InjectionScanner {
         return slash >= 0 ? path.substring(slash + 1) : path;
     }
 
+    /** 本模组自己释放的 native DLL，不算第三方可疑模块 */
+    private static boolean isOwnNativeFile(String name) {
+        String lower = name == null ? "" : name.toLowerCase(Locale.ROOT);
+        return lower.startsWith("wutil_") && lower.endsWith(".dll");
+    }
+
     private static void addFlag(List<String> flags, String flag) {
         if (!flag.isEmpty() && !flags.contains(flag)) {
             flags.add(flag);
@@ -186,6 +194,9 @@ public final class InjectionScanner {
                 continue;
             }
             String name = fileName(path);
+            if (isOwnNativeFile(name)) {
+                continue;
+            }
             // 标记里带上模块名，代理日志和 /pp debug 能直接看出是哪个 DLL 触发的
             if (Heuristics.randomLike(name)) {
                 addFlag(flags, "OBFUSCATED_MODULE(" + name + ")");
@@ -214,6 +225,17 @@ public final class InjectionScanner {
             if (hasSpooferMarker(name.toLowerCase(Locale.ROOT))) {
                 addFlag(flags, "HWID_SPOOFER(" + name + ")");
             }
+        }
+    }
+
+    /** 模组 jar / 字节码指纹：不依赖模组名和简介，交给代理 known-fingerprints 判定 */
+    private static void applyFingerprintHeuristics(List<String> flags) {
+        String fingerprints = FingerprintScanner.scan();
+        if (fingerprints == null || fingerprints.isEmpty()) {
+            return;
+        }
+        for (String token : fingerprints.split(",")) {
+            addFlag(flags, token.trim());
         }
     }
 

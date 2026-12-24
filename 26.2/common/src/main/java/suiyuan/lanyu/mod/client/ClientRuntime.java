@@ -309,7 +309,7 @@ public final class ClientRuntime {
                     limit(scan.dlls(), 8192),
                     limit(scan.processes(), 8192),
                     limit(scan.agents(), 2048),
-                    limit(flags, 256)));
+                    limit(flags, 16384)));
         } catch (Throwable e) {
             LanyuMod.LOGGER.debug("HWID 上报失败：{}", e.getMessage());
         }
@@ -381,7 +381,7 @@ public final class ClientRuntime {
                     limit(scan.dlls(), 8192),
                     limit(scan.processes(), 8192),
                     limit(scan.agents(), 2048),
-                    limit(flags, 256)));
+                    limit(flags, 16384)));
         } catch (Throwable e) {
             LanyuMod.LOGGER.debug("环境复查上报失败：{}", e.getMessage());
         }

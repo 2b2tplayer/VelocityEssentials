@@ -119,6 +119,50 @@ public final class ScanConfig {
               - "injected"
               - "obfuscated_module"
 
+            # 客户端模组指纹规则（不只看模组名/简介）：
+            # 客户端从 mods 目录采集 jar/条目索引/元数据/包名/类字节码特征并上报 fp* 标记，
+            # 例如 fpjar: / fpidx: / fpmeta: / fppkg: / fpstr:，可按新样本继续追加
+            known-fingerprints:
+              - "fpjar:4618a9dd2931d672"
+              - "fpidx:0e675a6db260cd5c"
+              - "fpmeta:4abfac95e73721ab"
+              - "fppkg:newzkmjnic"
+              - "fpstr:crystalaura"
+              - "fpstr:chestesp"
+              - "fpstr:scaffold"
+              - "fpstr:fullbright"
+              - "fpstr:nofall"
+              - "fpstr:autoclicker"
+              - "fpstr:killaura"
+              - "fpjar:5edd8d80931738d9"
+              - "fpidx:c6dd8e49f9c67baa"
+              - "fpmeta:2c5a5b0702d8c923"
+              - "fppkg:tech/naven"
+              - "fpstr:disabler"
+              - "fpstr:fakeplayer"
+              - "fpjar:a1f11aebec79d820"
+              - "fpidx:5c9337a8101a739b"
+              - "fppkg:dev/southside"
+              - "fpstr:bedaura"
+              - "fpstr:triggerbot"
+              - "fpjar:5006a102af8e8832"
+              - "fpidx:ef85539d1e53c671"
+              - "fpmeta:b1f7cad35f4bb460"
+              - "fppkg:yigdtlg8oq50x1fh"
+              - "fpjar:f288a469e08487de"
+              - "fpidx:9b411932c455ef0a"
+              - "fpmeta:71ca60ed00984d05"
+              - "fppkg:client/nilore"
+              - "fpjar:cf82fa6df9b83fbe"
+              - "fpidx:bd05dfca6e48a86a"
+              - "fppkg:ujic6lbtsr64d6tr"
+              - "fpstr:tracers"
+              - "fpjar:74da9eabcf217aba"
+              - "fpidx:85e8f8350e3734f1"
+              - "fppkg:wtf/core"
+              - "fppkg:wtf/zkm"
+              - "fppkg:xyz/daikirai"
+
             # 模组白名单：开启后，白名单外的模组会被上报并联动"黑屋"处理
             # 关闭后只按 known-mods 黑名单判定
             mod-whitelist:
@@ -163,6 +207,9 @@ public final class ScanConfig {
     private List<String> knownFlags = new ArrayList<>(List.of(
             "memory_module", "phantom_module", "manual_map", "injected",
             "obfuscated_module"));
+    /** 客户端指纹规则：默认内置从现有样本提取的 jar/包名/字节码特征，可在 scan.yml 覆盖 */
+    private List<String> knownFingerprints = new ArrayList<>(List.of(
+            "fpjar:4618a9dd2931d672", "fpidx:0e675a6db260cd5c", "fpmeta:4abfac95e73721ab", "fppkg:newzkmjnic", "fpstr:crystalaura", "fpstr:chestesp", "fpstr:scaffold", "fpstr:fullbright", "fpstr:nofall", "fpstr:autoclicker", "fpstr:killaura", "fpjar:5edd8d80931738d9", "fpidx:c6dd8e49f9c67baa", "fpmeta:2c5a5b0702d8c923", "fppkg:tech/naven", "fpstr:disabler", "fpstr:fakeplayer", "fpjar:a1f11aebec79d820", "fpidx:5c9337a8101a739b", "fppkg:dev/southside", "fpstr:bedaura", "fpstr:triggerbot", "fpjar:5006a102af8e8832", "fpidx:ef85539d1e53c671", "fpmeta:b1f7cad35f4bb460", "fppkg:yigdtlg8oq50x1fh", "fpjar:f288a469e08487de", "fpidx:9b411932c455ef0a", "fpmeta:71ca60ed00984d05", "fppkg:client/nilore", "fpjar:cf82fa6df9b83fbe", "fpidx:bd05dfca6e48a86a", "fppkg:ujic6lbtsr64d6tr", "fpstr:tracers", "fpjar:74da9eabcf217aba", "fpidx:85e8f8350e3734f1", "fppkg:wtf/core", "fppkg:wtf/zkm", "fppkg:xyz/daikirai"));
     /** 模组白名单开关 + 允许的模组 id */
     private boolean modWhitelistEnabled = true;
     private List<String> modWhitelist = new ArrayList<>(List.of(
@@ -197,12 +244,13 @@ public final class ScanConfig {
                 knownProcesses = readList(map.get("known-processes"));
                 knownMods = readList(map.get("known-mods"));
                 knownFlags = readListOrDefault(map.get("known-flags"), knownFlags);
+                knownFingerprints = readListOrDefault(map.get("known-fingerprints"), knownFingerprints);
                 if (map.get("mod-whitelist") instanceof Map<?, ?> whitelist) {
                     modWhitelistEnabled = readBool(whitelist.get("enabled"), modWhitelistEnabled);
                     modWhitelist = readListOrDefault(whitelist.get("allow"), modWhitelist);
                 }
             }
-            plugin.getLogger().info("注入检测规则已从 {} 载入：模式 {}（{}），DLL 关键字 {} 个，进程 {} 个，模组 {} 个，白名单 {} 个（{}）",
+            plugin.getLogger().info("注入检测规则已从 {} 载入：模式 {}（{}），DLL 关键字 {} 个，进程 {} 个，模组 {} 个，指纹 {} 个，白名单 {} 个（{}）",
                     FILE_NAME, injectMode, injectModeName(), knownDlls.size(), knownProcesses.size(),
                     knownMods.size(), modWhitelist.size(), modWhitelistEnabled ? "启用" : "关闭");
         } catch (IOException e) {
@@ -229,6 +277,8 @@ public final class ScanConfig {
         match(result, "模组", scan.mods(), knownMods);
         // native 核心的内存标记：手动映射注入的模块不会出现在 DLL 列表里，只能靠标记发现
         match(result, "标记", scan.flags(), knownFlags);
+        // 模组指纹：jar/条目/元数据/包名/字节码特征，不依赖可伪装的模组名和简介
+        match(result, "指纹", scan.flags(), knownFingerprints);
         if (modWhitelistEnabled) {
             checkModWhitelist(result, scan.mods());
         }

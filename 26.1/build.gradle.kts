@@ -78,6 +78,9 @@ val copyNative by tasks.registering(Copy::class) {
 // 一旦 native 重新编译，模组打包必须使用最新 DLL
 // （Loom 的 processResources 是延迟创建的，不能用 named 立即取）
 project(":common").tasks.configureEach {
+    if (name == "compileJava") {
+        dependsOn(genAuthKey)
+    }
     if (name == "processResources") {
         dependsOn(copyNative)
     }
@@ -106,7 +109,10 @@ val collectMods by tasks.registering(Copy::class) {
         include("neoforge-$modVersion-native.jar")
         include("neoforge-$modVersion-purejava.jar")
     }
-    rename { name -> "velocityessentials-$name" }
+    rename { name ->
+        val base = name.removeSuffix(".jar")
+        "velocityessentials-$base-${rootDir.name}.jar"
+    }
 }
 
 /** 编译代理主插件 + Paper 桥接插件（Maven） */

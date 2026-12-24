@@ -62,6 +62,8 @@ public class HwidStore {
     private final Set<String> memoryBans = new HashSet<>();
     private final Set<String> memoryConsents = new HashSet<>();
     private final Map<String, Scan> memoryScans = new HashMap<>();
+    /** 旧表在线升级失败时按 VARCHAR(255) 截断，避免持续报 Data too long */
+    private volatile int flagsColumnLimit = 16384;
 
     public HwidStore(VelocityEssentials plugin) {
         this.plugin = plugin;
@@ -156,7 +158,7 @@ public class HwidStore {
                                 + "`dlls` MEDIUMTEXT NOT NULL,"
                                 + "`processes` MEDIUMTEXT NOT NULL,"
                                 + "`agents` TEXT NOT NULL,"
-                                + "`flags` VARCHAR(255) NOT NULL,"
+                                + "`flags` MEDIUMTEXT NOT NULL,"
                                 + "`recorded_at` BIGINT NOT NULL,"
                                 + "KEY `idx_scan_name` (`name`)"
                                 + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4")) {
@@ -169,12 +171,31 @@ public class HwidStore {
                                 + "`uuid` CHAR(36) NOT NULL,"
                                 + "`name` VARCHAR(32) NOT NULL,"
                                 + "`hits` TEXT NOT NULL,"
-                                + "`flags` VARCHAR(255) NOT NULL,"
+                                + "`flags` MEDIUMTEXT NOT NULL,"
                                 + "`recorded_at` BIGINT NOT NULL,"
                                 + "KEY `idx_hit_uuid` (`uuid`),"
                                 + "KEY `idx_hit_time` (`recorded_at`)"
                                 + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4")) {
                     statement.executeUpdate();
+                }
+                boolean scanWide = false;
+                boolean hitWide = false;
+                try (PreparedStatement migrate = connection.prepareStatement(
+                        "ALTER TABLE `" + scanTable + "` MODIFY COLUMN `flags` MEDIUMTEXT NOT NULL")) {
+                    migrate.executeUpdate();
+                    scanWide = true;
+                } catch (Exception e) {
+                    plugin.getLogger().warn("环境快照 flags 列扩容失败（{}）：{}", scanTable, e.getMessage());
+                }
+                try (PreparedStatement migrate = connection.prepareStatement(
+                        "ALTER TABLE `" + hitTable + "` MODIFY COLUMN `flags` MEDIUMTEXT NOT NULL")) {
+                    migrate.executeUpdate();
+                    hitWide = true;
+                } catch (Exception e) {
+                    plugin.getLogger().warn("环境异常流水 flags 列扩容失败（{}）：{}", hitTable, e.getMessage());
+                }
+                if (!scanWide || !hitWide) {
+                    flagsColumnLimit = 255;
                 }
             } catch (Exception e) {
                 plugin.getLogger().warn("HWID 表创建失败：{}", e.getMessage());
@@ -500,7 +521,7 @@ public class HwidStore {
                 statement.setString(5, nullToEmpty(scan.dlls()));
                 statement.setString(6, nullToEmpty(scan.processes()));
                 statement.setString(7, nullToEmpty(scan.agents()));
-                statement.setString(8, nullToEmpty(scan.flags()));
+                statement.setString(8, truncate(nullToEmpty(scan.flags()), flagsColumnLimit));
                 statement.setLong(9, scan.recordedAt());
                 statement.executeUpdate();
             } catch (Exception e) {
@@ -530,7 +551,7 @@ public class HwidStore {
                 statement.setString(1, key);
                 statement.setString(2, name == null ? "" : name);
                 statement.setString(3, joined);
-                statement.setString(4, nullToEmpty(flags));
+                statement.setString(4, truncate(nullToEmpty(flags), flagsColumnLimit));
                 statement.setLong(5, now);
                 statement.executeUpdate();
             } catch (Exception e) {
@@ -573,6 +594,13 @@ public class HwidStore {
             plugin.getLogger().warn("环境快照读取失败：{}", e.getMessage());
         }
         return null;
+    }
+
+    private static String truncate(String value, int max) {
+        if (value == null || max <= 0) {
+            return "";
+        }
+        return value.length() <= max ? value : value.substring(0, max);
     }
 
     private static String nullToEmpty(String value) {
