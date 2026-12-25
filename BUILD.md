@@ -25,7 +25,7 @@ VelocityEssentials-mods/
   native/              反作弊核心源码与构建脚本（五个版本共用）
   1.21.11/  26.1/  26.2/  26.3/  26.4/
       common/ fabric/ neoforge/   模组本体
-      dist/                       构建产物
+      dist/                       该版本构建产物
   plugin/                         Velocity 主插件 + Paper 桥接插件（五个版本共用；成品 jar 放在此处）
   keys/auth.key                   HMAC 密钥（五个版本共用一份，首次编译自动生成，之后沿用）
 ```
@@ -56,16 +56,16 @@ VelocityEssentials-mods/
 5. 编译 Velocity 主插件与 Paper 桥接插件，成品 jar 放到根目录 `plugin/`
 6. 4 个模组 jar 复制到该版本的 `dist/`（插件不放进 dist/）
 
-`dist/` 里的模组 jar 就是编译产物本身。
+`dist/` 里的模组 jar 就是编译产物本身，文件名带版本后缀。
 
 ## dist 产物（每个版本 4 个模组 jar）
 
 | 文件 | 说明 |
 |---|---|
-| `velocityessentials-<版本>-fabric-native.jar` | Fabric + 反作弊核心 |
-| `velocityessentials-<版本>-fabric-purejava.jar` | Fabric 纯 Java 版 |
-| `velocityessentials-<版本>-neoforge-native.jar` | NeoForge + 反作弊核心 |
-| `velocityessentials-<版本>-neoforge-purejava.jar` | NeoForge 纯 Java 版 |
+| `velocityessentials-fabric-1.2.0-native-<版本>.jar` | Fabric + 反作弊核心 |
+| `velocityessentials-fabric-1.2.0-purejava-<版本>.jar` | Fabric 纯 Java 版 |
+| `velocityessentials-neoforge-1.2.0-native-<版本>.jar` | NeoForge + 反作弊核心 |
+| `velocityessentials-neoforge-1.2.0-purejava-<版本>.jar` | NeoForge 纯 Java 版 |
 
 ## 插件产物（根目录 `plugin/`）
 
@@ -78,8 +78,8 @@ VelocityEssentials-mods/
 
 | 平台 | 安装包 | 检测方式 |
 |---|---|---|
-| Windows PC | `*-native.jar` | 反作弊核心 DLL + 纯 Java 采集 |
-| Android（PojavLauncher / Fold Craft 等）、Linux、macOS | `*-purejava.jar` | 纯 Java 采集（无 DLL） |
+| Windows PC | `*-native-<版本>.jar` | 反作弊核心 DLL + 纯 Java 采集 |
+| Android（PojavLauncher / Fold Craft 等）、Linux、macOS | `*-purejava-<版本>.jar` | 纯 Java 采集（无 DLL） |
 
 - 非 Windows 误装 `native` 包不会报错，会跳过 DLL 并写日志
 - **Windows 上装 `purejava` 会被服务端踢出**（提示“请使用 Windows 版本模组”），防止删掉 DLL 绕过检测

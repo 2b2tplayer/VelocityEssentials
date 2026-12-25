@@ -45,6 +45,8 @@
 "inject-mode4-kick": "&c网络错误：连接已重置，请重新进入游戏。"
 "go-sending-title": "&e正在发送到 &f%server%"
 "go-sending-subtitle": "&7请稍候…"
+"go-failed-title": "&c发送失败"
+"go-failed-subtitle": "&7房间已满或不可用"
 "vanish-sending-title": "&b正在隐身传送到 &f%player%"
 "vanish-sending-subtitle": "&7请稍候…"
 "report-broadcast": "&c[举报] &f%reporter% &7举报了 &f%target% &7：&e%category% &7(&f%server%&7)"

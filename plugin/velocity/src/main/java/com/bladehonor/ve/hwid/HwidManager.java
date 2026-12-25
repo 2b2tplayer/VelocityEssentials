@@ -84,6 +84,8 @@ public final class HwidManager {
     private final Map<UUID, HwidStore.Scan> scans = new ConcurrentHashMap<>();
     /** UUID → 上一次已提醒过的命中签名（避免同一结果反复刷屏） */
     private final Map<UUID, String> lastAlerts = new ConcurrentHashMap<>();
+    /** 进程名软提示的去重记录，与强命中告警互不影响 */
+    private final Map<UUID, String> lastProcessAlerts = new ConcurrentHashMap<>();
     /** UUID → 上一次已执行过自动封禁的命中签名（避免每 60s 扫描都重复发 ban 指令） */
     private final Map<UUID, String> lastBanAttempted = new ConcurrentHashMap<>();
     /** UUID → 本次登录下发的模组验证挑战（一次性随机数） */
@@ -156,6 +158,7 @@ public final class HwidManager {
                     deviceUnreadable.remove(uuid);
                     scans.remove(uuid);
                     lastAlerts.remove(uuid);
+                    lastProcessAlerts.remove(uuid);
                     authNonces.remove(uuid);
                     authVerified.remove(uuid);
                     pendingHwid.remove(uuid);
@@ -540,7 +543,6 @@ public final class HwidManager {
         // 登录状态 / 协议确认统一由 autoBanIfHit 把关，不满足时会跳过并安排一次延迟复查。
         java.util.List<String> joinHits = scanHits(scan);
         if (joinHits.isEmpty()) {
-            lastAlerts.remove(uuid);
             clearInjectBlackroom(player, "进服扫描环境正常");
             notifyProcessHints(player, scan);
         } else {
@@ -648,7 +650,7 @@ public final class HwidManager {
         store.saveScan(uuid, scan);
         java.util.List<String> hits = scanHits(scan);
         if (hits.isEmpty()) {
-            lastAlerts.remove(uuid);
+            // 不在这里清 lastAlerts：同一会话内重复出现同一命中时不重复报告
             // 环境已恢复正常：解除本次会话的黑屋标记（HWID 黑名单产生的仍然有效）
             clearInjectBlackroom(player, "环境恢复正常");
             // 进程名只是软证据（撞名太多），只私聊管理员看一眼，不进黑屋也不封禁
@@ -682,10 +684,10 @@ public final class HwidManager {
         }
         UUID uuid = player.getUniqueId();
         String signature = "proc:" + String.join("|", hints);
-        if (signature.equals(lastAlerts.get(uuid))) {
+        if (signature.equals(lastProcessAlerts.get(uuid))) {
             return;
         }
-        lastAlerts.put(uuid, signature);
+        lastProcessAlerts.put(uuid, signature);
         plugin.getLogger().info("玩家 {} 进程名疑似命中（仅提示，不封禁）：{}",
                 player.getUsername(), String.join("、", hints));
         String text = "&7[提示] &e" + player.getUsername() + " &f进程名疑似：&7"
@@ -779,7 +781,7 @@ public final class HwidManager {
      */
     private boolean recordInjectHits(Player player, java.util.List<String> hits, HwidStore.Scan scan) {
         UUID uuid = player.getUniqueId();
-        String signature = String.join("|", hits);
+        String signature = String.join("|", new java.util.TreeSet<>(hits));
         String previous = lastAlerts.put(uuid, signature);
         if (signature.equals(previous)) {
             return false;
@@ -934,6 +936,16 @@ public final class HwidManager {
     public java.util.List<String> scanHits(HwidStore.Scan scan) {
         var cfg = plugin.getScanConfig();
         return cfg == null ? java.util.List.of() : cfg.hits(scan);
+    }
+
+    /** /ve debug list 用：返回当前快照的环境异常 */
+    public java.util.List<String> scanIssues(HwidStore.Scan scan) {
+        return new java.util.ArrayList<>(scanHits(scan));
+    }
+
+    /** 仅取在线会话内存里的当前快照，不回落数据库 */
+    public HwidStore.Scan getMemoryScan(UUID uuid) {
+        return uuid == null ? null : scans.get(uuid);
     }
 
     /**
@@ -1188,6 +1200,7 @@ public final class HwidManager {
         // 之后 /ve debug <玩家> 只能看到"未安装模组或未同意许可"
         scans.remove(uuid);
         lastAlerts.remove(uuid);
+        lastProcessAlerts.remove(uuid);
         store.deletePlayerData(uuid, player.getUsername());
         player.sendMessage(LEGACY.deserialize(
                 "&c已取消：未授权收集设备信息，已采集的数据已删除，绑定 / 解绑等命令将不可用。"));

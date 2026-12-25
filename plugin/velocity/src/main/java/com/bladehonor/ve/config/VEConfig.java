@@ -105,6 +105,8 @@ public class VEConfig {
     private final Map<String, String> modeIndex = new HashMap<>();
     /** /go 别名 -> Velocity 服务器名 */
     private final Map<String, String> goServers = new LinkedHashMap<>();
+    /** /go 中标记为黑屋类型的别名（小写） */
+    private final Set<String> goBlackroomAliases = new LinkedHashSet<>();
     /** /hub 大厅编号 -> Velocity 服务器名；例如 {1: lobby-main, 2: lobby-cn} */
     private final Map<String, String> hubs = new LinkedHashMap<>();
     /** 服务器黑名单：玩家从这些子服被踢时 → 直接踢出代理（不回 hub） */
@@ -457,6 +459,8 @@ public class VEConfig {
 
             // /go 快速传送别名
             parseGoServers(root.get("go-servers"));
+            parseGoBlackroomAliases(root.get("go-blackroom-aliases"));
+            parseGoBlackroomAliases(root.get("go-blackroom"));
 
             // /hub 大厅编号映射
             parseHubs(root.get("hubs"));
@@ -744,21 +748,76 @@ public class VEConfig {
         }
     }
 
-    /** 解析 /go 别名映射：alias -> velocity server name */
+    /**
+     * 解析 /go 别名映射：alias -> velocity server name。
+     *
+     * <p>支持两种写法：
+     * <pre>
+     * go-servers:
+     *   1:
+     *     server: "blackroom-1"
+     *     blackroom: true
+     *   2: "normal-1"
+     * </pre>
+     * 也兼容旧写法 {@code alias: "server"}；没有标记 blackroom 的别名都是普通 go。
+     */
     private void parseGoServers(Object raw) {
         goServers.clear();
+        goBlackroomAliases.clear();
         if (!(raw instanceof Map<?, ?> map)) {
             return;
         }
         for (Map.Entry<?, ?> entry : map.entrySet()) {
             String alias = String.valueOf(entry.getKey());
-            String target = entry.getValue() == null ? "" : String.valueOf(entry.getValue());
+            Object value = entry.getValue();
+            String target = "";
+            boolean blackroom = false;
+            if (value instanceof Map<?, ?> detail) {
+                Object server = detail.containsKey("server") ? detail.get("server")
+                        : detail.containsKey("target") ? detail.get("target") : detail.get("name");
+                target = server == null ? "" : String.valueOf(server).trim();
+                Object br = detail.get("blackroom");
+                if (br instanceof Boolean b) {
+                    blackroom = b;
+                } else if (br instanceof String s) {
+                    blackroom = s.equalsIgnoreCase("true") || s.equalsIgnoreCase("yes") || s.equals("黑屋");
+                }
+                Object type = detail.containsKey("type") ? detail.get("type") : detail.get("kind");
+                if (type instanceof String s
+                        && (s.equalsIgnoreCase("blackroom") || s.equalsIgnoreCase("br") || s.equals("黑屋"))) {
+                    blackroom = true;
+                }
+            } else if (value != null) {
+                target = String.valueOf(value).trim();
+            }
             if (!target.isEmpty()) {
                 goServers.put(alias, target);
+                if (blackroom) {
+                    goBlackroomAliases.add(alias.toLowerCase(Locale.ROOT));
+                }
             }
         }
         if (!goServers.isEmpty()) {
-            logger.info("已加载 {} 条 /go 快速传送别名: {}", goServers.size(), goServers.keySet());
+            logger.info("已加载 {} 条 /go 快速传送别名: {}（黑屋别名: {}）",
+                    goServers.size(), goServers.keySet(), goBlackroomAliases);
+        }
+    }
+
+    /** 额外标记黑屋 go 别名：兼容列表 [1, 2] 或映射 {1: true} */
+    private void parseGoBlackroomAliases(Object raw) {
+        if (raw instanceof List<?> list) {
+            for (Object item : list) {
+                if (item != null) {
+                    goBlackroomAliases.add(String.valueOf(item).trim().toLowerCase(Locale.ROOT));
+                }
+            }
+        } else if (raw instanceof Map<?, ?> map) {
+            for (Object key : map.keySet()) {
+                goBlackroomAliases.add(String.valueOf(key).trim().toLowerCase(Locale.ROOT));
+            }
+        }
+        if (!goBlackroomAliases.isEmpty()) {
+            logger.info("已加载 {} 个黑屋 /go 别名: {}", goBlackroomAliases.size(), goBlackroomAliases);
         }
     }
 
@@ -1444,6 +1503,16 @@ public class VEConfig {
     /** /go 别名 -> Velocity 服务器名 */
     public Map<String, String> getGoServers() {
         return goServers;
+    }
+
+    /** 某 /go 别名是否被配置为黑屋 go（大小写不敏感） */
+    public boolean isGoBlackroom(String alias) {
+        return alias != null && goBlackroomAliases.contains(alias.trim().toLowerCase(Locale.ROOT));
+    }
+
+    /** 当前配置的黑屋 /go 别名（小写） */
+    public Set<String> getGoBlackroomAliases() {
+        return goBlackroomAliases;
     }
 
     /** 大小写不敏感地解析 /go 别名；找不到返回 null */

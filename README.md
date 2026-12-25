@@ -88,7 +88,7 @@ public-VelocityEssentials/
 
 产物：
 
-- 客户端模组（每个版本 `dist/` 下 4 个 jar）：`<版本>/dist/velocityessentials-1.2.0-fabric-native.jar`、`<版本>/dist/velocityessentials-1.2.0-neoforge-native.jar`，以及对应的 `-purejava` 包
+- 客户端模组（每个版本 `dist/` 下 4 个 jar）：`<版本>/dist/velocityessentials-fabric-1.2.0-native-<版本>.jar`、`<版本>/dist/velocityessentials-neoforge-1.2.0-native-<版本>.jar`，以及对应的 `-purejava` 包
 - 服务端插件（统一放在根目录 `plugin/`）：`plugin/VelocityEssentials-1.0.0.jar`（代理）、`plugin/VelocityEssentialsBridge-1.0.0.jar`（子服）
 
 ---
@@ -108,8 +108,8 @@ public-VelocityEssentials/
 
 ### 2.3 客户端
 
-1. Fabric：把 `velocityessentials-1.2.0-fabric-*.jar` 放进 `.minecraft/mods/`
-2. NeoForge：把 `velocityessentials-1.2.0-neoforge-*.jar` 放进 `.minecraft/mods/`
+1. Fabric：把 `velocityessentials-fabric-1.2.0-*.jar` 放进 `.minecraft/mods/`（如 `velocityessentials-fabric-1.2.0-native-26.3.jar`）
+2. NeoForge：把 `velocityessentials-neoforge-1.2.0-*.jar` 放进 `.minecraft/mods/`
 3. 按平台选包：**Windows 用 `-native`，Android 等非 Windows 用 `-purejava`**（见 11.2）
 4. `native` 包首次进服时会把反作弊核心 DLL 释放到 `.minecraft/lanyu/dll/`
 
@@ -164,7 +164,7 @@ public-VelocityEssentials/
 |---|---|
 | `/pp <玩法>`（别名 `/match`） | 按玩法匹配进入。不带参数列出全部玩法 |
 | `/pp <玩法> blackroom`（可简写 `br`） | 只匹配该玩法的黑屋池；没有配置黑屋服时直接提示不可用，不会回退正常池。标题与聊天栏提示同普通匹配 |
-| `/go <别名>` | 快速进入 `go-servers` 里配置的服务器；`/go` 无参数列出别名 |
+| `/go <别名>` | 快速进入 `go-servers` 里配置的服务器别名；**只接受别名，不接受 Velocity 注册服务器名**；`/go` 无参数列出别名（黑屋别名带 `[黑屋]` 标记）。普通别名仅非黑屋匹配状态玩家可进；黑屋别名所有人可进 |
 | `/hub [编号]`（别名 `/lobby`） | 回大厅。无参数自动挑"在线且人数最少"的大厅；已在某个大厅时会换另一台；只有一台可用时提示"当前只有你所在的大厅可用，请稍后再试......" |
 | `/gui`（别名 `/menu`） | 总台：组队 / 举报 / 回大厅（Java 版箱子，基岩版表单） |
 | `/report [玩家]`（别名 `/r`、`/jb`） | 举报。无参数选择当前服玩家，带 ID 时全网查询 |
@@ -174,7 +174,7 @@ public-VelocityEssentials/
 匹配与 `/go` 的聊天栏反馈：
 
 - `/pp`：`✔正在为你匹配 <玩法>......`（✔ 绿、文字白、玩法黄）；失败 `×没有可用的房间，请稍后再试......`（× 深红、文字浅红）
-- `/go`：`✔正在发送到 <别名>......`；失败 `×<别名> 房间已满或不可用，请稍后再试......`
+- `/go`：`✔正在发送到 <别名>......`；发送失败或普通 go 被黑屋状态拦截时，聊天栏提示失败，并将标题改为 `发送失败`、副标题改为 `房间已满或不可用`（消息键 `go-failed-title` / `go-failed-subtitle`）
 
 ### 4.2 管理员指令
 
@@ -187,8 +187,9 @@ public-VelocityEssentials/
 | `/gm1` | `admin.velocityessentials.report` | 举报管理台：聚合全网举报、隐身传送、进入处罚流程 |
 | `/ve reload` | `admin.velocityessentials.reload` | 重载配置与消息 |
 | `/ve debug [refresh]` | `admin.velocityessentials.debug` | 查看子服缓存 / 手动 ping 一次 |
-| `/ve debug <玩家>` | `admin.velocityessentials.debug` | 查看该玩家的设备码、模组、DLL、进程与检测结果 |
-| `/ve hwid reset <玩家>` | `admin.velocityessentials.hwid` | 撤销该玩家的设备信息采集同意（下次进服重新弹窗） |
+| `/ve debug list` | `admin.velocityessentials.debug` | 列出当前在线且环境检测异常的玩家，并在每名玩家后显示具体异常问题 |
+| `/ve debug <玩家>` | `admin.velocityessentials.debug` | 查看该玩家的设备码、模组、DLL、进程与检测结果（含环境检测命中） |
+| `/ve hwid reset <玩家>` | `admin.velocityessentials.hwid` | 撤销该玩家的设备密钥登记与信息采集同意：换机/重装导致公钥不一致时用它重置（下次进服重新登记、重新弹窗） |
 | `/ve info` | `velocitytoolbox.command.info` | 查看插件、子服在线人数、版本限制与资源包状态 |
 | `/ve pack ...` | `velocitytoolbox.command.pack` | 资源包托管：查看、重载、刷新（`/ve pack help`） |
 | `/ve plugin ...` | `velocitytoolbox.command.plugin` | 插件热加载：查看 / 加载 / 卸载 / 重载（`/ve plugin help`） |
@@ -360,6 +361,27 @@ modes:
 - 带编号：跳 `hubs` 里指定编号；编号不存在时提示通用失败
 - 快速连按会被忽略，避免"正在连接中"报错
 
+
+### `/go` 快速传送与黑屋 go
+
+`servers.yml` 的 `go-servers` 配置示例：
+
+```yaml
+go-servers:
+  # 黑屋 go：所有人可进
+  1:
+    server: "blackroom-1"
+    blackroom: true
+  # 普通 go：仅非黑屋匹配状态玩家可进
+  2: "normal-1"
+```
+
+- `/go` 只支持 `go-servers` 里配置的别名，不会把参数当作 Velocity 注册服务器名直接连接，也不会转交给 `/pp` 玩法匹配；未知别名直接提示“未知的传送目标”
+- 普通 go 别名：玩家处于黑屋匹配状态（个人黑屋、系统强制黑屋、HWID 限制或当前位于专属黑屋服）时直接拦截并提示不可用/已满，不发送“正在发送”
+- 黑屋 go 别名（`blackroom: true`，或 `type: blackroom`）：允许所有玩家执行，包括正常玩家和黑屋匹配状态玩家
+- 兼容旧写法 `别名: "服务器名"`；也可以使用 `go-blackroom-aliases: [1]` 额外标记黑屋 go 别名
+- `/go` 发送失败（目标未注册、服务端拒绝/已满或普通 go 被拦截）时，聊天栏和标题同步提示失败
+
 ---
 
 ## 七、客户端安全
@@ -384,6 +406,10 @@ modes:
 | `4` | 检测到 → 进黑屋；**只有被举报时才封禁**；举报时目标不在线或未登录则不补封 |
 
 命中记录写入 `plugins/VelocityEssentials/logs/inject-YYYY-MM-DD.log`，包含玩家、UUID、HWID、命中项与 agents/dlls/mods/processes/flags，供分析。
+
+- 同一会话内相同命中只报告一次，不会因周期扫描或环境短暂恢复反复报告；`/ve debug list` 可查看当前在线且环境检测异常的玩家及具体问题
+- `scan.yml` 的 `known-fingerprints` 支持 jar 哈希、条目索引、元数据、包名前缀与作弊字符串指纹规则，命中类别显示为“指纹”
+- 环境快照与命中结果可用 `/ve debug <玩家>` 查看
 
 ### 7.3 客户端认证
 
@@ -428,8 +454,8 @@ hwid:
 
 ### 7.5 纯 Java 包只在非 Windows 使用
 
-- `*-purejava.jar` 面向 Android（PojavLauncher 等）、Linux、macOS
-- Windows 玩家必须用 `*-native.jar`：若环境标记同时含 `JAVA_VERSION` 与 `OS_WIN`，代理直接踢出，提示固定为 `&c请使用 Windows 版本模组`
+- `*-purejava-<版本>.jar` 面向 Android（PojavLauncher 等）、Linux、macOS
+- Windows 玩家必须用 `*-native-<版本>.jar`：若环境标记同时含 `JAVA_VERSION` 与 `OS_WIN`，代理直接踢出，提示固定为 `&c请使用 Windows 版本模组`
 - 目的是防止"删掉 DLL 改用纯 Java 包"绕过 DLL 级检测；该判定不可通过配置关闭
 - 客户端版本低于 `scan.yml` 的 `min-mod-version` 也会被踢出并提示更新
 
@@ -496,8 +522,8 @@ LiteBans 只读库与 PlayerTitle 称号库在 `datastore.yml` 的 `litebans-mys
 
 **目标写法**
 
-- `<服务器>` 支持 `/go` 别名与 Velocity 注册名（`velocity.toml`），均大小写不敏感；
-  解析顺序：**先 `/go` 别名，再注册名**。
+- `<服务器>`（仅用于 PlaceholderAPI 变量）支持 `/go` 别名与 Velocity 注册名（`velocity.toml`），均大小写不敏感；
+  解析顺序：**先 `/go` 别名，再注册名**。注意 `/go` 命令本身只接受 `go-servers` 里的别名，不接受 Velocity 注册服务器名。
 - `%subserver_modeonline:<玩法>%` **只接受 pp 玩法名**，不接受别名或注册名。
 - `%subserver_state:<目标>%` 额外支持玩法名：先按别名/注册名匹配，匹配不到再按玩法名。
 - 未知目标的离线文案：`online` / `modeonline` / `blackroomonline:<玩法>` / `normalonline:<玩法>` 为 `§c离线`；`status` / `state` / `blackroomstate` 为 `§c✖离线`。
@@ -609,8 +635,8 @@ lines:
 
 | 平台 | 应安装 | 检测方式 |
 |---|---|---|
-| Windows PC（Java 版启动器） | `*-native.jar` | 反作弊核心 DLL + 纯 Java 采集 |
-| Android（PojavLauncher / Fold Craft 等）、Linux、macOS | `*-purejava.jar` | 纯 Java 采集（无 DLL） |
+| Windows PC（Java 版启动器） | `*-native-<版本>.jar` | 反作弊核心 DLL + 纯 Java 采集 |
+| Android（PojavLauncher / Fold Craft 等）、Linux、macOS | `*-purejava-<版本>.jar` | 纯 Java 采集（无 DLL） |
 
 - `native` 包内含 `wutil_x64.dll`（原样存放，运行时直接释放到游戏目录 `lanyu/dll/`），只面向 Windows
 - `purejava` 包不含 DLL，Android 等非 Windows 设备用它，体积更小
@@ -739,10 +765,10 @@ D:\wwwroot\mc.bladehonor.icu\plugins\maven\apache-maven-3.9.9\bin\mvn.cmd -o -f 
 
 | 产物 | 路径 |
 |---|---|
-| Fabric native | `<版本>/dist/velocityessentials-1.2.0-fabric-native.jar` |
-| Fabric 纯 Java | `<版本>/dist/velocityessentials-1.2.0-fabric-purejava.jar` |
-| NeoForge native | `<版本>/dist/velocityessentials-1.2.0-neoforge-native.jar` |
-| NeoForge 纯 Java | `<版本>/dist/velocityessentials-1.2.0-neoforge-purejava.jar` |
+| Fabric native | `<版本>/dist/velocityessentials-fabric-1.2.0-native-<版本>.jar` |
+| Fabric 纯 Java | `<版本>/dist/velocityessentials-fabric-1.2.0-purejava-<版本>.jar` |
+| NeoForge native | `<版本>/dist/velocityessentials-neoforge-1.2.0-native-<版本>.jar` |
+| NeoForge 纯 Java | `<版本>/dist/velocityessentials-neoforge-1.2.0-purejava-<版本>.jar` |
 
 插件产物统一在根目录 `plugin/` 下（2 个 jar）：
 
@@ -755,7 +781,6 @@ D:\wwwroot\mc.bladehonor.icu\plugins\maven\apache-maven-3.9.9\bin\mvn.cmd -o -f 
 
 - 密钥只在首次构建时生成；**请备份 `keys/auth.key`**，丢失后旧客户端全部需要重新配套
 - 构建脚本会先 `clean` 插件 `target/`，避免已删除的类/语言文件残留在 jar 中
-- 公开版不包含装扮（cosmetic）相关源码、命令、通道与数据库表
 - 仓库不保留 `build/`、`target/`、`.gradle/` 等编译缓存，构建时自动重建
 
 ---

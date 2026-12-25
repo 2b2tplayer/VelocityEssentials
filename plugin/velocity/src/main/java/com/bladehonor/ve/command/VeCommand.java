@@ -386,6 +386,11 @@ public class VeCommand implements SimpleCommand {
             return;
         }
 
+        if (args.length >= 2 && args[1].equalsIgnoreCase("list")) {
+            showAbnormalPlayers(source);
+            return;
+        }
+
         if (args.length >= 2 && args[1].equalsIgnoreCase("refresh")) {
             plugin.getServerStats().debugRefresh();
             source.sendMessage(msg("§a已触发一次手动 ping 刷新（异步执行中，等几秒后再运行 /ve debug 查看结果）"));
@@ -440,6 +445,36 @@ public class VeCommand implements SimpleCommand {
         source.sendMessage(msg("§7提示: §e/ve debug refresh §7手动触发一次 ping"));
     }
 
+    /** /ve debug list：列出当前在线且环境检测有异常的玩家及具体问题 */
+    private void showAbnormalPlayers(CommandSource source) {
+        var manager = plugin.getHwidManager();
+        if (manager == null) {
+            source.sendMessage(msg("§cHWID 功能未启用。"));
+            return;
+        }
+        var abnormal = new java.util.TreeMap<String, java.util.List<String>>();
+        for (Player player : plugin.getServer().getAllPlayers()) {
+            var scan = manager.getMemoryScan(player.getUniqueId());
+            if (scan == null) {
+                continue;
+            }
+            var issues = manager.scanIssues(scan);
+            if (!issues.isEmpty()) {
+                abnormal.put(player.getUsername(), issues);
+            }
+        }
+        source.sendMessage(msg("§6======== 当前环境异常玩家 ========"));
+        if (abnormal.isEmpty()) {
+            source.sendMessage(msg("§a当前没有环境检测异常的在线玩家。"));
+            return;
+        }
+        for (var entry : abnormal.entrySet()) {
+            String issues = String.join("§7, §c", entry.getValue());
+            source.sendMessage(msg("§e" + entry.getKey() + " §7: §c" + issues));
+        }
+        source.sendMessage(msg("§7共 §c" + abnormal.size() + " §7名玩家环境异常；§e/ve debug <玩家> §7查看完整快照"));
+    }
+
     /** /pp debug &lt;玩家&gt;：查看设备码 / 模组 / DLL / 进程 / 注入参数 / 检测命中 */
     private void showPlayerScan(CommandSource source, String targetName) {
         var manager = plugin.getHwidManager();
@@ -454,7 +489,7 @@ public class VeCommand implements SimpleCommand {
                     + "§7（拒绝授权后已采集的数据会立即清除）§c。"));
             return;
         }
-        var hits = manager.scanHits(scan);
+        var hits = manager.scanIssues(scan);
         source.sendMessage(msg("§6======== §f" + scan.name() + " §6的客户端环境 ========"));
         source.sendMessage(msg("§f设备码: §e" + scan.hwid()));
         source.sendMessage(msg("§f上报时间: §e" + formatTime(scan.recordedAt()) + " §7(" + ago(scan.recordedAt()) + ")"));
@@ -581,6 +616,7 @@ public class VeCommand implements SimpleCommand {
         source.sendMessage(msg("§c/pp i <玩家> §7- 查看某玩家当前是黑屋还是正常 §8(admin.velocityessentials.debug)"));
         source.sendMessage(msg("§c/ve debug <玩家> §7- 查看设备码 / 模组 / DLL / 进程 / 检测结果 §8(admin.velocityessentials.debug)"));
         source.sendMessage(msg("§c/ve debug §7- 子服缓存快照；§e/ve debug refresh §7- 手动 ping §8(admin.velocityessentials.debug)"));
+        source.sendMessage(msg("§c/ve debug list §7- 查看当前环境检测异常的玩家及问题 §8(admin.velocityessentials.debug)"));
         source.sendMessage(msg("§c/ve reload §7- 重载 config.yml §8(admin.velocityessentials.reload)"));
         source.sendMessage(msg("§c/ve hwid reset <玩家> §7- 撤销设备密钥登记 + 采集同意 §8(admin.velocityessentials.hwid)"));
         source.sendMessage(msg("§c/ve unbanhwid <hwid> §7- 解除该设备的 HWID 限制 §8(admin.velocityessentials.hwid)"));
