@@ -356,11 +356,11 @@ public class VeCommand implements SimpleCommand {
             plugin.getLobbyTitles().load();
             source.sendMessage(msg("§a大厅欢迎 Title title.yml(lobby-entry) 已重载"));
         }
-        // 运维工具箱（原 VelocityToolbox）：config.yml、语言、资源包与子服版本规则
+        // 运维工具箱（VE 工具模块）：config.yml、语言、资源包与子服版本规则
         if (plugin.getToolbox() != null) {
             boolean ok = plugin.getToolbox().reloadAll();
-            source.sendMessage(msg(ok ? "§a运维工具箱 config.yml 已重载"
-                    : "§c运维工具箱重载失败，详见代理控制台"));
+            source.sendMessage(msg(ok ? "§aVE 工具模块 config.yml 已重载"
+                    : "§cVE 工具模块重载失败，详见代理控制台"));
         }
         source.sendMessage(msg("§a配置已重载：§e" + cfg.getModeNames().size() + "§a 个玩法 §7"
                 + cfg.getModeNames()));

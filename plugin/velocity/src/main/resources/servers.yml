@@ -33,26 +33,18 @@ enabled: true
 # 别名（key）由你自定义（可以是中文、拼音、缩写），目标服务器必须是 velocity.toml 中注册的服名。
 # /go 发起的跨服会自动放行（不受 server-guard 拦截）。
 #
-# 支持两种写法：
-#   1) 普通写法（普通 go）：仅非黑屋匹配状态玩家可以进入
+# 只支持两种写法：
+#   1) 普通 go：仅非黑屋匹配状态玩家可以进入
 #      大厅: "lobby-main"
-#   2) 映射写法（可标记黑屋 go）：blackroom: true 时表示黑屋 go，所有人可进
-#      1:
-#        server: "blackroom-1"
-#        blackroom: true
-#      2: "normal-1"
-#
-# 也可以用顶层列表额外标记黑屋别名：
-# go-blackroom-aliases: [1, blackroom]
+#   2) 黑屋 go：在服务器名后加英文逗号和 true，所有人可进
+#      生存: "survival-1, true"
+# 注意：只识别逗号后的 true 作为黑屋标记，其他写法（列表、映射、其他标记）均不再支持。
 go-servers:
   # 普通 go 示例:
   # 大厅: "lobby-main"
-  # 生存: "survival-1"
   # 黑屋 go 示例:
-  # 1:
-  #   server: "blackroom-1"
-  #   blackroom: true
-  # 2: "normal-1"
+  # 1: "blackroom-1, true"
+  # 2: "normal-2"
 # ---------- 玩法匹配（/pp） ----------
 
 modes:

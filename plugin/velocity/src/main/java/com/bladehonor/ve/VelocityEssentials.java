@@ -65,13 +65,20 @@ import com.bladehonor.ve.social.AnnouncementManager;
 import com.bladehonor.ve.title.TitleStore;
 import com.google.inject.Inject;
 import com.velocitypowered.api.event.Subscribe;
+import com.velocitypowered.api.event.command.CommandExecuteEvent;
 import com.velocitypowered.api.event.connection.PostLoginEvent;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
+import com.velocitypowered.api.event.proxy.ProxyPreShutdownEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
 import com.velocitypowered.api.plugin.Plugin;
 import com.velocitypowered.api.plugin.annotation.DataDirectory;
+import com.velocitypowered.api.proxy.ConsoleCommandSource;
 import com.velocitypowered.api.proxy.ProxyServer;
+import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.slf4j.Logger;
 
 import java.time.Duration;
@@ -283,6 +290,8 @@ public class VelocityEssentials {
     private final Path dataDirectory;
 
     private VEConfig config;
+    /** 是否已通过改写控制台关服命令应用自定义提示（避免 PreShutdown 重复断开） */
+    private volatile boolean customShutdownMessageApplied;
     private ConsentConfig consentConfig;
     /** 注入 / 作弊检测规则（scan.yml） */
     private ScanConfig scanConfig;
@@ -315,8 +324,8 @@ public class VelocityEssentials {
     private BanStore banStore;
     /** 封禁信息同步（同时维护 %ban_today% 的代理侧缓存） */
     private BanSyncListener banSyncListener;
-    /** 运维工具箱（原 VelocityToolbox，已并入 /ve pack|plugin） */
-    private io.github.polang233.velocitytoolbox.VelocityToolboxPlugin toolbox;
+    /** 运维工具箱（VE 工具模块，已并入 /ve pack|plugin） */
+    private com.bladehonor.ve.tools.VeTools toolbox;
     /** IP 累计封禁联动（纯内存计数） */
     private IpBanTracker ipBanTracker;
     private MaintenanceManager maintenanceManager;
@@ -435,19 +444,19 @@ public class VelocityEssentials {
         // 玩家常用指令（/hub、/report、/gui、/gm1、/backlogin）保持原名。
         this.hubCommand = new HubCommand(this);
         this.gmCommand = new GmCommand(this);
-        // 运维工具箱（原 VelocityToolbox）：插件热管理 / 资源包托管与下发 / 入口域名 / 子服版本限制
+        // 运维工具箱（VE 工具模块）：插件热管理 / 资源包托管与下发 / 入口域名 / 子服版本限制
         String version = server.getPluginManager().getPlugin("velocityessentials")
                 .flatMap(container -> container.getDescription().getVersion())
                 .orElse("1.0.0");
-        this.toolbox = new io.github.polang233.velocitytoolbox.VelocityToolboxPlugin(
+        this.toolbox = new com.bladehonor.ve.tools.VeTools(
                 this, server, logger, dataDirectory, config, version);
         toolbox.start();
 
         VeRootCommand veRoot = new VeRootCommand(this);
         veRoot.register("pack", "资源包：查看 / 检查 / 重发 / 撤下（/ve pack help）",
-                new io.github.polang233.velocitytoolbox.command.VeToolboxSubCommand(toolbox, "pack"));
+                new com.bladehonor.ve.tools.command.VeToolsSubCommand(toolbox, "pack"));
         veRoot.register("plugin", "插件热管理：查看 / 加载 / 卸载 / 重载（/ve plugin help）",
-                new io.github.polang233.velocitytoolbox.command.VeToolboxSubCommand(toolbox, "plugin"));
+                new com.bladehonor.ve.tools.command.VeToolsSubCommand(toolbox, "plugin"));
         veRoot.register("list", "按玩法查看玩家分布", new VeListCommand(this));
         veRoot.register("player", "查询玩家所在子服", new VePlayerCommand(this));
         veRoot.register("tp", "隐身传送到指定玩家", new VeTeleportCommand(this));
@@ -709,6 +718,78 @@ public class VelocityEssentials {
         }
     }
 
+    /** 解析配置的关服断开提示（支持 & 颜色码与多行）；留空返回 null */
+    private Component proxyShutdownComponent() {
+        String shutdownMessage = config != null ? config.getProxyShutdownMessage() : "";
+        if (shutdownMessage == null || shutdownMessage.isBlank()) {
+            return null;
+        }
+        return LegacyComponentSerializer.legacyAmpersand()
+                .deserialize(shutdownMessage.replace("\\n", "\n"));
+    }
+
+    /**
+     * 控制台关服命令拦截：Velocity 官方 /shutdown [reason] 支持传入断开原因，
+     * 官方 stop/end/shutdown 默认会使用 “Proxy shutting down.”；这里改写为带配置提示的 shutdown。
+     */
+    @Subscribe
+    public void onConsoleShutdownCommand(CommandExecuteEvent event) {
+        if (!(event.getCommandSource() instanceof ConsoleCommandSource)) {
+            return;
+        }
+        String raw = event.getCommand();
+        if (raw == null) {
+            return;
+        }
+        String command = raw.trim();
+        while (command.startsWith("/")) {
+            command = command.substring(1).trim();
+        }
+        if (command.isEmpty()) {
+            return;
+        }
+        String[] parts = command.split("\\s+", 2);
+        String root = parts[0].toLowerCase(java.util.Locale.ROOT);
+        if (!(root.equals("stop") || root.equals("end") || root.equals("shutdown"))) {
+            return;
+        }
+        // 官方 /shutdown <reason> 显式传入原因时保留管理员的理由
+        if (root.equals("shutdown") && parts.length > 1 && !parts[1].isBlank()) {
+            return;
+        }
+        Component reason = proxyShutdownComponent();
+        if (reason == null) {
+            return;
+        }
+        String json = GsonComponentSerializer.gson().serialize(reason);
+        event.setResult(CommandExecuteEvent.CommandResult.command("shutdown " + json));
+        customShutdownMessageApplied = true;
+        logger.info("正在关闭代理，已应用自定义关服提示");
+    }
+
+    /**
+     * 非控制台命令触发的关服（如 SIGTERM/外部调用）兜底：
+     * ProxyShutdownEvent 触发时玩家已经断开，必须用官方 ProxyPreShutdownEvent（玩家断开前触发）。
+     */
+    @Subscribe
+    public void onProxyPreShutdown(ProxyPreShutdownEvent event) {
+        if (customShutdownMessageApplied) {
+            return;
+        }
+        Component reason = proxyShutdownComponent();
+        if (reason == null) {
+            return;
+        }
+        int notified = 0;
+        for (Player player : server.getAllPlayers()) {
+            player.disconnect(reason);
+            notified++;
+        }
+        if (notified > 0) {
+            logger.info("正在关闭代理，已向 {} 名在线玩家发送关服提示", notified);
+        }
+    }
+
     @Subscribe
     public void onProxyShutdown(ProxyShutdownEvent event) {
         if (announcementManager != null) {
@@ -753,8 +834,8 @@ public class VelocityEssentials {
         return banSyncListener;
     }
 
-    /** 运维工具箱（原 VelocityToolbox） */
-    public io.github.polang233.velocitytoolbox.VelocityToolboxPlugin getToolbox() {
+    /** 运维工具箱（VE 工具模块） */
+    public com.bladehonor.ve.tools.VeTools getToolbox() {
         return toolbox;
     }
 

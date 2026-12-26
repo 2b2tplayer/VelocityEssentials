@@ -267,6 +267,10 @@ public class VEConfig {
     /** 品牌文本（legacy & 颜色码）；留空则不接管 */
     private String serverBrandText = "&b&l澜屿群组服务器！3.0";
 
+    // ---------- 关服提示 ----------
+    /** 代理关服时向在线玩家显示的断开提示（& 颜色码，支持多行）；留空则不接管 */
+    private String proxyShutdownMessage = "&b澜屿群组服务器\n&c服务器正在关闭，请稍后再试。";
+
     // ---------- MOTD（服务器列表的两行描述） ----------
     private boolean motdEnabled = true;
     /** 多条 MOTD，每次 ping 随机选一条 */
@@ -459,8 +463,6 @@ public class VEConfig {
 
             // /go 快速传送别名
             parseGoServers(root.get("go-servers"));
-            parseGoBlackroomAliases(root.get("go-blackroom-aliases"));
-            parseGoBlackroomAliases(root.get("go-blackroom"));
 
             // /hub 大厅编号映射
             parseHubs(root.get("hubs"));
@@ -598,6 +600,9 @@ public class VEConfig {
             if (serverBrandEnabled && serverBrandText.isBlank()) {
                 logger.info("server-brand.text 为空，不接管 F3 品牌（沿用于子服自带品牌）");
             }
+
+            // 关服时给在线玩家显示的断开提示
+            proxyShutdownMessage = getString(root, "proxy-shutdown-message", proxyShutdownMessage);
 
             // MOTD（服务器列表两行描述 / 图标 / 人数显示）
             parseMotd(root.get("motd"));
@@ -751,15 +756,12 @@ public class VEConfig {
     /**
      * 解析 /go 别名映射：alias -> velocity server name。
      *
-     * <p>支持两种写法：
+     * <p>只支持两种写法：
      * <pre>
      * go-servers:
-     *   1:
-     *     server: "blackroom-1"
-     *     blackroom: true
-     *   2: "normal-1"
+     *   1: "normal-1"
+     *   2: "blackroom-1, true"   # 逗号后仅 true 表示黑屋 go
      * </pre>
-     * 也兼容旧写法 {@code alias: "server"}；没有标记 blackroom 的别名都是普通 go。
      */
     private void parseGoServers(Object raw) {
         goServers.clear();
@@ -769,26 +771,23 @@ public class VEConfig {
         }
         for (Map.Entry<?, ?> entry : map.entrySet()) {
             String alias = String.valueOf(entry.getKey());
-            Object value = entry.getValue();
-            String target = "";
+            if (!(entry.getValue() instanceof String rawValue)) {
+                continue;
+            }
+            String value = rawValue.trim();
+            if (value.isEmpty()) {
+                continue;
+            }
+            String target = value;
             boolean blackroom = false;
-            if (value instanceof Map<?, ?> detail) {
-                Object server = detail.containsKey("server") ? detail.get("server")
-                        : detail.containsKey("target") ? detail.get("target") : detail.get("name");
-                target = server == null ? "" : String.valueOf(server).trim();
-                Object br = detail.get("blackroom");
-                if (br instanceof Boolean b) {
-                    blackroom = b;
-                } else if (br instanceof String s) {
-                    blackroom = s.equalsIgnoreCase("true") || s.equalsIgnoreCase("yes") || s.equals("黑屋");
-                }
-                Object type = detail.containsKey("type") ? detail.get("type") : detail.get("kind");
-                if (type instanceof String s
-                        && (s.equalsIgnoreCase("blackroom") || s.equalsIgnoreCase("br") || s.equals("黑屋"))) {
+            int comma = value.indexOf(',');
+            if (comma >= 0) {
+                String serverPart = value.substring(0, comma).trim();
+                String suffix = value.substring(comma + 1).trim();
+                if (!serverPart.isEmpty() && suffix.equalsIgnoreCase("true")) {
+                    target = serverPart;
                     blackroom = true;
                 }
-            } else if (value != null) {
-                target = String.valueOf(value).trim();
             }
             if (!target.isEmpty()) {
                 goServers.put(alias, target);
@@ -800,24 +799,6 @@ public class VEConfig {
         if (!goServers.isEmpty()) {
             logger.info("已加载 {} 条 /go 快速传送别名: {}（黑屋别名: {}）",
                     goServers.size(), goServers.keySet(), goBlackroomAliases);
-        }
-    }
-
-    /** 额外标记黑屋 go 别名：兼容列表 [1, 2] 或映射 {1: true} */
-    private void parseGoBlackroomAliases(Object raw) {
-        if (raw instanceof List<?> list) {
-            for (Object item : list) {
-                if (item != null) {
-                    goBlackroomAliases.add(String.valueOf(item).trim().toLowerCase(Locale.ROOT));
-                }
-            }
-        } else if (raw instanceof Map<?, ?> map) {
-            for (Object key : map.keySet()) {
-                goBlackroomAliases.add(String.valueOf(key).trim().toLowerCase(Locale.ROOT));
-            }
-        }
-        if (!goBlackroomAliases.isEmpty()) {
-            logger.info("已加载 {} 个黑屋 /go 别名: {}", goBlackroomAliases.size(), goBlackroomAliases);
         }
     }
 
@@ -1804,6 +1785,11 @@ public class VEConfig {
     /** F3 品牌文本（原始 & 颜色码） */
     public String getServerBrandText() {
         return serverBrandText;
+    }
+
+    /** 关服时向在线玩家显示的断开提示（& 颜色码，可多行；空串表示不接管） */
+    public String getProxyShutdownMessage() {
+        return proxyShutdownMessage;
     }
 
     /** 是否接管 MOTD（enabled 且有至少一条 entries） */

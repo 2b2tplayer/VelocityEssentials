@@ -34,7 +34,7 @@
   - [4.5 社交指令](#45-社交指令)
   - [4.6 维护指令](#46-维护指令)
   - [4.7 子服桥接指令](#47-子服桥接指令)
-  - [4.8 运维工具箱](#48-运维工具箱)
+  - [4.8 VE 工具模块（运维工具箱）](#48-ve-工具模块运维工具箱)
 - [五、权限节点](#五权限节点)
 - [六、匹配与分流](#六匹配与分流)
 - [七、客户端安全](#七客户端安全)
@@ -61,7 +61,7 @@
   - [14.1 接口](#141-接口)
   - [14.2 注册示例](#142-注册示例)
   - [14.3 判定行为](#143-判定行为)
-  - [14.4 与工具箱版本限制的区别](#144-与工具箱版本限制的区别)
+  - [14.4 与 VE 版本限制的区别](#144-与-ve-版本限制的区别)
 
 ---
 
@@ -190,9 +190,9 @@ public-VelocityEssentials/
 | `/ve debug list` | `admin.velocityessentials.debug` | 列出当前在线且环境检测异常的玩家，并在每名玩家后显示具体异常问题 |
 | `/ve debug <玩家>` | `admin.velocityessentials.debug` | 查看该玩家的设备码、模组、DLL、进程与检测结果（含环境检测命中） |
 | `/ve hwid reset <玩家>` | `admin.velocityessentials.hwid` | 撤销该玩家的设备密钥登记与信息采集同意：换机/重装导致公钥不一致时用它重置（下次进服重新登记、重新弹窗） |
-| `/ve info` | `velocitytoolbox.command.info` | 查看插件、子服在线人数、版本限制与资源包状态 |
-| `/ve pack ...` | `velocitytoolbox.command.pack` | 资源包托管：查看、重载、刷新（`/ve pack help`） |
-| `/ve plugin ...` | `velocitytoolbox.command.plugin` | 插件热加载：查看 / 加载 / 卸载 / 重载（`/ve plugin help`） |
+| `/ve info` | `ve.command.info` | 查看插件、子服在线人数、版本限制与资源包状态 |
+| `/ve pack ...` | `ve.command.pack` | 资源包托管：查看、重载、刷新（`/ve pack help`） |
+| `/ve plugin ...` | `ve.command.plugin` | 插件热加载：查看 / 加载 / 卸载 / 重载（`/ve plugin help`） |
 
 ### 4.3 组队指令
 
@@ -266,7 +266,7 @@ public-VelocityEssentials/
 
 `/ppbridge status` 用于自检：显示与代理的通道状态、子服名、在线人数上报情况。
 
-### 4.8 运维工具箱
+### 4.8 VE 工具模块（运维工具箱）
 
 工具箱已并入代理插件，**只保留三项功能**：资源包托管/下发、插件热重载、子服版本限制。命令挂在 `/ve` 下，配置已并入主配置 `config.yml`：
 
@@ -312,12 +312,12 @@ server-versions:
 | `admin.velocityessentials.reload` | `/ve reload` | OP |
 | `admin.velocityessentials.debug` | `/ve debug`（子服缓存 / 玩家环境快照） | OP |
 | `admin.velocityessentials.hwid` | `/ve hwid reset`，同时是 HWID/模组检测的豁免权限 | OP |
-| `velocitytoolbox.admin` | 工具箱全部命令的超级权限 | OP |
-| `velocitytoolbox.command` | 工具箱基础命令权限 | OP |
-| `velocitytoolbox.command.info` | `/ve info` | OP |
-| `velocitytoolbox.command.reload` | `/ve reload` | OP |
-| `velocitytoolbox.command.pack` | `/ve pack` 全部子命令 | OP |
-| `velocitytoolbox.command.plugin` | `/ve plugin` 全部子命令（可细分 `.list/.inspect/.load/.unload/.reload`） | OP |
+| `ve.admin` | VE 工具模块全部命令的超级权限 | OP |
+| `ve.command` | VE 工具模块基础命令权限 | OP |
+| `ve.command.info` | `/ve info` | OP |
+| `ve.command.reload` | `/ve reload` | OP |
+| `ve.command.pack` | `/ve pack` 全部子命令 | OP |
+| `ve.command.plugin` | `/ve plugin` 全部子命令（可细分 `.list/.inspect/.load/.unload/.reload`） | OP |
 | `admin.velocityessentials.maintenance` | `/maintenance` 全部子指令，维护期间可登录 | OP |
 | `admin.velocityessentials.shout` | `/hh` 无视冷却 | 管理员 |
 | `admin.velocityessentials.invite` | `/yq` 无视冷却 | 管理员 |
@@ -368,18 +368,17 @@ modes:
 
 ```yaml
 go-servers:
-  # 黑屋 go：所有人可进
-  1:
-    server: "blackroom-1"
-    blackroom: true
   # 普通 go：仅非黑屋匹配状态玩家可进
-  2: "normal-1"
+  SMP: "SMP"
+  # 黑屋 go：所有人可进（服务器名后加英文逗号和 true）
+  黑屋: "blackroom-1, true"
 ```
 
 - `/go` 只支持 `go-servers` 里配置的别名，不会把参数当作 Velocity 注册服务器名直接连接，也不会转交给 `/pp` 玩法匹配；未知别名直接提示“未知的传送目标”
 - 普通 go 别名：玩家处于黑屋匹配状态（个人黑屋、系统强制黑屋、HWID 限制或当前位于专属黑屋服）时直接拦截并提示不可用/已满，不发送“正在发送”
-- 黑屋 go 别名（`blackroom: true`，或 `type: blackroom`）：允许所有玩家执行，包括正常玩家和黑屋匹配状态玩家
-- 兼容旧写法 `别名: "服务器名"`；也可以使用 `go-blackroom-aliases: [1]` 额外标记黑屋 go 别名
+- 黑屋 go 别名（`别名: "服务器名, true"`）：允许所有玩家执行，包括正常玩家和黑屋匹配状态玩家
+- 只支持两种写法：普通 `别名: "服务器名"`，黑屋 `别名: "服务器名, true"`（仅逗号后的 `true` 被识别为黑屋标记）
+- 不再支持映射、列表、`go-blackroom-aliases`、`type: blackroom` 以及 `yes` / `1` / `黑屋` 等其他标记写法
 - `/go` 发送失败（目标未注册、服务端拒绝/已满或普通 go 被拦截）时，聊天栏和标题同步提示失败
 
 ---
@@ -845,7 +844,7 @@ if (ve != null) {
 - 黑屋池未配置或已满 → 统一提示“没有可用的房间”
 - 重复注册覆盖旧实现，`register(null)` 清空
 
-### 14.4 与工具箱版本限制的区别
+### 14.4 与 VE 版本限制的区别
 
 - **认证判定**：是否已完成账号认证，决定进正常池还是黑屋池（本节）
-- **子服版本限制**：客户端协议版本是否允许进入某子服（见 [4.8](#48-运维工具箱)）
+- **子服版本限制**：客户端协议版本是否允许进入某子服（见 [4.8](#48-ve-工具模块运维工具箱)）

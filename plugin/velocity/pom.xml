@@ -88,7 +88,7 @@
         </dependency>
 
         <!--
-            以下依赖只为并入的 VelocityToolbox 模块编译使用（provided）：
+            以下依赖只为并入的 VE 工具模块编译使用（provided）：
             运行时都由 Velocity 代理自身提供，不额外打包。
         -->
         <dependency>

@@ -32,10 +32,11 @@ public final class FingerprintScanner {
     private static final int MAX_CLASS_BYTES = 2 * 1024 * 1024;
     private static final int MAX_FLAGS_LENGTH = 15000;
 
+    // 只保留高信号作弊词；fullbright / disabler 等通用词正常模组也会出现，已移除避免误判
     private static final String[] CHEAT_MARKERS = {
             "killaura", "autoclicker", "crystalaura", "bedaura", "antiknockback",
             "nofall", "scaffold", "aimbot", "triggerbot", "blockesp", "chestesp",
-            "tracers", "disabler", "fakeplayer", "waterwalk", "fullbright", "freecam"
+            "tracers", "fakeplayer", "waterwalk", "freecam"
     };
 
     private static final String[] SKIP_PACKAGE_PREFIXES = {
